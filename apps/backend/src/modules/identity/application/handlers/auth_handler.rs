@@ -2,10 +2,10 @@ use crate::modules::identity::application::commands::{Login, RefreshToken, Revok
 use crate::modules::identity::application::dtos::input::{LoginInput, RefreshInput, RevokeInput};
 use crate::modules::identity::application::dtos::output::AuthTokens;
 use crate::modules::identity::application::errors::ApplicationError;
+use crate::modules::identity::application::ports::event_publisher::TransactionalEventPublisher;
 use crate::modules::identity::application::ports::{
     EventPublisher, PasswordHasher, SessionRepository, UserRepository,
 };
-use crate::modules::identity::application::ports::event_publisher::TransactionalEventPublisher;
 use crate::modules::identity::domain::{RefreshSession, RefreshTokenHash, UserId};
 use crate::modules::identity::infrastructure::persistence::TypedUnitOfWork;
 use rusty_paseto::prelude::{CustomClaim, *};
@@ -22,7 +22,9 @@ impl Clone for PasetoKeys {
         // PasetoSymmetricKey doesn't implement Clone, so we need to reconstruct from bytes
         let key_bytes = self.symmetric_key.as_ref();
         Self {
-            symmetric_key: PasetoSymmetricKey::<V4, Local>::from(Key::<32>::try_from(key_bytes).expect("valid key")),
+            symmetric_key: PasetoSymmetricKey::<V4, Local>::from(
+                Key::<32>::try_from(key_bytes).expect("valid key"),
+            ),
         }
     }
 }
@@ -92,7 +94,11 @@ where
             .await?
             .ok_or(ApplicationError::InvalidCredentials)?;
 
-        if !self.hasher.verify(&cmd.password, user.password_hash()).await? {
+        if !self
+            .hasher
+            .verify(&cmd.password, user.password_hash())
+            .await?
+        {
             return Err(ApplicationError::InvalidCredentials);
         }
 
@@ -121,8 +127,12 @@ where
         Ok(AuthTokens {
             access_token,
             refresh_token,
-            access_expires_at: access_expires_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
-            refresh_expires_at: refresh_expires_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
+            access_expires_at: access_expires_at
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default(),
+            refresh_expires_at: refresh_expires_at
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default(),
             session_id: session_id.to_string(),
         })
     }
@@ -177,8 +187,12 @@ where
         Ok(AuthTokens {
             access_token,
             refresh_token: new_refresh_token,
-            access_expires_at: access_expires_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
-            refresh_expires_at: refresh_expires_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
+            access_expires_at: access_expires_at
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default(),
+            refresh_expires_at: refresh_expires_at
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default(),
             session_id: new_session_id.to_string(),
         })
     }
@@ -280,7 +294,11 @@ where
             .await?
             .ok_or(ApplicationError::InvalidCredentials)?;
 
-        if !self.hasher.verify(&cmd.password, user.password_hash()).await? {
+        if !self
+            .hasher
+            .verify(&cmd.password, user.password_hash())
+            .await?
+        {
             return Err(ApplicationError::InvalidCredentials);
         }
 
@@ -302,11 +320,12 @@ where
         );
 
         uow.save_session(&session).await?;
-        
+
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.publisher.publish_to_outbox(tx, session.take_events()).await
-                ?;
+            self.publisher
+                .publish_to_outbox(tx, session.take_events())
+                .await?;
         }
 
         let access_token = self.generate_access_token(user.id(), session_id, access_expires_at)?;
@@ -314,8 +333,12 @@ where
         Ok(AuthTokens {
             access_token,
             refresh_token,
-            access_expires_at: access_expires_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
-            refresh_expires_at: refresh_expires_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
+            access_expires_at: access_expires_at
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default(),
+            refresh_expires_at: refresh_expires_at
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default(),
             session_id: session_id.to_string(),
         })
     }
@@ -327,7 +350,8 @@ where
         uow: &mut TypedUnitOfWork,
     ) -> Result<AuthTokens, ApplicationError> {
         let cmd = RefreshToken::try_from_input(input)?;
-        let mut session = uow.find_session_by_id(&cmd.session_id)
+        let mut session = uow
+            .find_session_by_id(&cmd.session_id)
             .await?
             .ok_or(ApplicationError::SessionNotFound)?;
 
@@ -371,8 +395,7 @@ where
 
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.publisher.publish_to_outbox(tx, all_events).await
-                ?;
+            self.publisher.publish_to_outbox(tx, all_events).await?;
         }
 
         let access_token =
@@ -381,8 +404,12 @@ where
         Ok(AuthTokens {
             access_token,
             refresh_token: new_refresh_token,
-            access_expires_at: access_expires_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
-            refresh_expires_at: refresh_expires_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
+            access_expires_at: access_expires_at
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default(),
+            refresh_expires_at: refresh_expires_at
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default(),
             session_id: new_session_id.to_string(),
         })
     }
@@ -394,7 +421,8 @@ where
         uow: &mut TypedUnitOfWork,
     ) -> Result<(), ApplicationError> {
         let cmd = RevokeSession::try_from_input(input)?;
-        let mut session = uow.find_session_by_id(&cmd.session_id)
+        let mut session = uow
+            .find_session_by_id(&cmd.session_id)
             .await?
             .ok_or(ApplicationError::SessionNotFound)?;
 
@@ -403,8 +431,9 @@ where
 
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.publisher.publish_to_outbox(tx, session.take_events()).await
-                ?;
+            self.publisher
+                .publish_to_outbox(tx, session.take_events())
+                .await?;
         }
 
         Ok(())

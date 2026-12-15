@@ -14,8 +14,8 @@ mod contract {
 #[cfg(test)]
 mod unit {
     pub mod infrastructure {
-        pub mod valkey_publisher_test;
         pub mod password_hasher_test;
+        pub mod valkey_publisher_test;
     }
     pub mod application {
         pub mod billing_handler_test;

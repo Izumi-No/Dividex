@@ -1,5 +1,5 @@
-use crate::modules::billing::domain::aggregates::BillType;
 use crate::modules::billing::application::dtos::output::MoneyView;
+use crate::modules::billing::domain::aggregates::BillType;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -27,7 +27,11 @@ impl From<&BillType> for BillTypeView {
             category: bill_type.category().to_string(),
             default_split_method: bill_type.default_split_method().to_string(),
             recurrence: bill_type.recurrence().map(RecurrenceRuleView::from),
-            default_items: bill_type.default_items().iter().map(BillTypeItemView::from).collect(),
+            default_items: bill_type
+                .default_items()
+                .iter()
+                .map(BillTypeItemView::from)
+                .collect(),
             is_active: bill_type.is_active(),
             created_at: bill_type.created_at(),
             updated_at: bill_type.updated_at(),

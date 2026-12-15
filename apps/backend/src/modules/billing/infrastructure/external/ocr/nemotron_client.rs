@@ -1,8 +1,8 @@
 use crate::modules::billing::domain::services::{NemotronVisionClient, OcrError};
-use crate::modules::billing::domain::value_objects::{OcrResult, OcrItem};
+use crate::modules::billing::domain::value_objects::{OcrItem, OcrResult};
 use crate::modules::household::domain::value_objects::Money;
 use async_trait::async_trait;
-use base64::{engine::general_purpose, Engine as _};
+use base64::{Engine as _, engine::general_purpose};
 use reqwest::Client;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -34,7 +34,7 @@ impl NemotronVisionClientImpl {
 impl NemotronVisionClient for NemotronVisionClientImpl {
     async fn process_image(&self, image_bytes: &[u8]) -> Result<OcrResult, OcrError> {
         let base64_image = general_purpose::STANDARD.encode(image_bytes);
-        
+
         let request = NemotronRequest {
             model: self.model.clone(),
             messages: vec![NemotronMessage {
@@ -75,7 +75,8 @@ impl NemotronVisionClient for NemotronVisionClientImpl {
             }),
         };
 
-        let response = self.client
+        let response = self
+            .client
             .post(format!("{}/chat/completions", self.base_url))
             .header("Authorization", format!("Bearer {}", self.api_key))
             .header("Content-Type", "application/json")
@@ -87,18 +88,26 @@ impl NemotronVisionClient for NemotronVisionClientImpl {
         if !response.status().is_success() {
             let status = response.status();
             let error_text = response.text().await.unwrap_or_default();
-            return Err(OcrError::ProcessingFailed(format!("Nemotron API error {}: {}", status, error_text)));
+            return Err(OcrError::ProcessingFailed(format!(
+                "Nemotron API error {}: {}",
+                status, error_text
+            )));
         }
 
-        let nemotron_response: NemotronResponse = response.json().await
+        let nemotron_response: NemotronResponse = response
+            .json()
+            .await
             .map_err(|e| OcrError::ProcessingFailed(format!("JSON decode error: {}", e)))?;
 
-        let content = nemotron_response.choices.first()
+        let content = nemotron_response
+            .choices
+            .first()
             .and_then(|c| c.message.content.as_ref())
             .ok_or_else(|| OcrError::ProcessingFailed("Empty response".to_string()))?;
 
-        let parsed: NemotronOcrOutput = serde_json::from_str(content)
-            .map_err(|e| OcrError::ProcessingFailed(format!("Failed to parse Nemotron output: {}", e)))?;
+        let parsed: NemotronOcrOutput = serde_json::from_str(content).map_err(|e| {
+            OcrError::ProcessingFailed(format!("Failed to parse Nemotron output: {}", e))
+        })?;
 
         Ok(self.convert_to_ocr_result(parsed))
     }
@@ -106,29 +115,37 @@ impl NemotronVisionClient for NemotronVisionClientImpl {
     async fn process_pdf(&self, _pdf_bytes: &[u8]) -> Result<OcrResult, OcrError> {
         // For PDF, we'd need to convert to images first
         // For now, return error
-        Err(OcrError::UnsupportedFormat("PDF not directly supported".to_string()))
+        Err(OcrError::UnsupportedFormat(
+            "PDF not directly supported".to_string(),
+        ))
     }
 }
 
 impl NemotronVisionClientImpl {
     fn convert_to_ocr_result(&self, parsed: NemotronOcrOutput) -> OcrResult {
         let total_amount = Money::from_cents(parsed.total_amount_cents);
-        
-        let items = parsed.items.into_iter().map(|item| {
-            OcrItem {
+
+        let items = parsed
+            .items
+            .into_iter()
+            .map(|item| OcrItem {
                 description: item.description,
                 quantity: Some(Decimal::try_from(item.quantity).unwrap_or(Decimal::ONE)),
                 unit_price: Some(Money::from_cents(item.unit_price_cents)),
                 total_price: Money::from_cents(item.total_price_cents),
                 category_hint: item.category.and_then(|c| c.parse().ok()),
-            }
-        }).collect();
+            })
+            .collect();
 
         OcrResult {
             document_number: parsed.document_number,
             merchant_name: parsed.merchant_name,
-            issue_date: parsed.issue_date.and_then(|d| time::Date::parse(&d, &time::format_description::well_known::Iso8601::DEFAULT).ok()),
-            due_date: parsed.due_date.and_then(|d| time::Date::parse(&d, &time::format_description::well_known::Iso8601::DEFAULT).ok()),
+            issue_date: parsed.issue_date.and_then(|d| {
+                time::Date::parse(&d, &time::format_description::well_known::Iso8601::DEFAULT).ok()
+            }),
+            due_date: parsed.due_date.and_then(|d| {
+                time::Date::parse(&d, &time::format_description::well_known::Iso8601::DEFAULT).ok()
+            }),
             total_amount,
             items,
             category_hint: parsed.category.and_then(|c| c.parse().ok()),

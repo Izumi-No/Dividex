@@ -66,7 +66,7 @@ pub trait UnitOfWork: Send + Sync {
     async fn member_repo(&mut self) -> &mut Self::MemberRepo;
     async fn commit(self) -> Result<(), sqlx::Error>;
     async fn rollback(self) -> Result<(), sqlx::Error>;
-    
+
     /// Get mutable access to the underlying transaction for event publishing
     fn transaction(&mut self) -> Option<&mut Transaction<'static, sqlx::Postgres>>;
 }

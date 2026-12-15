@@ -4,10 +4,10 @@
 
 #[cfg(feature = "config")]
 use {
+    anyhow::Result,
     config::{Config, Environment, File},
     serde::Deserialize,
     time::Duration,
-    anyhow::Result,
 };
 
 #[cfg(feature = "config")]
@@ -106,13 +106,13 @@ pub struct CacheSettings {
 impl Settings {
     pub fn new() -> Result<Self> {
         let env = std::env::var("ENV").unwrap_or_else(|_| "development".into());
-        
+
         let config = Config::builder()
             .add_source(File::with_name("config/default").required(false))
             .add_source(File::with_name(&format!("config/{}", env)).required(false))
             .add_source(Environment::with_prefix("DIVIDEX").separator("__"))
             .build()?;
-        
+
         Ok(config.try_deserialize()?)
     }
 

@@ -1,8 +1,10 @@
-use crate::modules::billing::domain::entities::{BillItem, BillSplit, BillItemSplit};
-use crate::modules::billing::domain::value_objects::{BillCategory, BillStatus, SplitMethod, BlameInfo, OcrResult, BillId, BillTypeId, BillItemId};
-use crate::modules::billing::domain::events::DomainEvent;
+use crate::modules::billing::domain::entities::{BillItem, BillItemSplit, BillSplit};
 use crate::modules::billing::domain::errors::BillingError;
-use crate::modules::household::domain::value_objects::{Money, Period, MemberId, HouseholdId};
+use crate::modules::billing::domain::events::DomainEvent;
+use crate::modules::billing::domain::value_objects::{
+    BillCategory, BillId, BillItemId, BillStatus, BillTypeId, BlameInfo, OcrResult, SplitMethod,
+};
+use crate::modules::household::domain::value_objects::{HouseholdId, MemberId, Money, Period};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -97,15 +99,18 @@ impl Bill {
             },
         );
 
-        let period = ocr_result.issue_date.map(|d| {
-            Period::new(d, d).unwrap_or_else(|_| {
+        let period = ocr_result
+            .issue_date
+            .map(|d| {
+                Period::new(d, d).unwrap_or_else(|_| {
+                    let today = OffsetDateTime::now_utc().date();
+                    Period::new(today, today).unwrap()
+                })
+            })
+            .unwrap_or_else(|| {
                 let today = OffsetDateTime::now_utc().date();
                 Period::new(today, today).unwrap()
-            })
-        }).unwrap_or_else(|| {
-            let today = OffsetDateTime::now_utc().date();
-            Period::new(today, today).unwrap()
-        });
+            });
 
         let category = BillCategory::Other;
 
@@ -133,7 +138,10 @@ impl Bill {
             bill_type_id: None,
             name: format!(
                 "{} - {}",
-                ocr_result.merchant_name.clone().unwrap_or_else(|| "Receipt".to_string()),
+                ocr_result
+                    .merchant_name
+                    .clone()
+                    .unwrap_or_else(|| "Receipt".to_string()),
                 period.start()
             ),
             category,
@@ -265,12 +273,17 @@ impl Bill {
         Ok(())
     }
 
-    pub fn recalculate_splits(&mut self, new_splits: Vec<BillSplit>, blame: BlameInfo) -> Result<(), BillingError> {
+    pub fn recalculate_splits(
+        &mut self,
+        new_splits: Vec<BillSplit>,
+        blame: BlameInfo,
+    ) -> Result<(), BillingError> {
         if self.status == BillStatus::Settled {
             return Err(BillingError::BillAlreadySettled);
         }
 
-        let total: Money = new_splits.iter()
+        let total: Money = new_splits
+            .iter()
             .try_fold(Money::ZERO, |acc, s| acc.add(s.amount_calculated()))?;
 
         if total != self.total_amount {
@@ -288,11 +301,18 @@ impl Bill {
         Ok(())
     }
 
-    pub fn update_item_splits(&mut self, item_id: BillItemId, new_splits: Vec<BillItemSplit>, _blame: BlameInfo) -> Result<(), BillingError> {
+    pub fn update_item_splits(
+        &mut self,
+        item_id: BillItemId,
+        new_splits: Vec<BillItemSplit>,
+        _blame: BlameInfo,
+    ) -> Result<(), BillingError> {
         if self.status != BillStatus::Draft {
             return Err(BillingError::BillNotEditable(self.status));
         }
-        let item = self.items.iter_mut()
+        let item = self
+            .items
+            .iter_mut()
             .find(|i| i.id() == item_id)
             .ok_or(BillingError::ItemNotFound)?;
         item.set_splits(new_splits);
@@ -300,23 +320,25 @@ impl Bill {
     }
 
     pub fn validate_all(&self) -> Result<(), BillingError> {
-        let split_total: Money = self.splits.iter()
+        let split_total: Money = self
+            .splits
+            .iter()
             .try_fold(Money::ZERO, |acc, s| acc.add(s.amount_calculated()))?;
 
         if split_total != self.total_amount {
             return Err(BillingError::SplitAmountMismatch);
         }
 
-        let weight_sum: u32 = self.splits.iter()
-            .map(|s| s.weight().basis_points())
-            .sum();
+        let weight_sum: u32 = self.splits.iter().map(|s| s.weight().basis_points()).sum();
 
         if weight_sum != 10000 {
             return Err(BillingError::InvalidWeightSum);
         }
 
         if !self.items.is_empty() {
-            let items_total: Money = self.items.iter()
+            let items_total: Money = self
+                .items
+                .iter()
                 .try_fold(Money::ZERO, |acc, i| acc.add(i.total_price()))?;
 
             if items_total != self.total_amount {
@@ -339,21 +361,55 @@ impl Bill {
         self.events.push(event);
     }
 
-    pub fn id(&self) -> BillId { self.id }
-    pub fn household_id(&self) -> HouseholdId { self.household_id }
-    pub fn bill_type_id(&self) -> Option<BillTypeId> { self.bill_type_id }
-    pub fn name(&self) -> &str { &self.name }
-    pub fn category(&self) -> BillCategory { self.category }
-    pub fn period(&self) -> Period { self.period }
-    pub fn total_amount(&self) -> Money { self.total_amount }
-    pub fn status(&self) -> BillStatus { self.status }
-    pub fn split_method(&self) -> SplitMethod { self.split_method }
-    pub fn notes(&self) -> Option<&str> { self.notes.as_deref() }
-    pub fn created_by(&self) -> MemberId { self.created_by }
-    pub fn items(&self) -> &[BillItem] { &self.items }
-    pub fn splits(&self) -> &[BillSplit] { &self.splits }
-    pub fn created_at(&self) -> OffsetDateTime { self.created_at }
-    pub fn confirmed_at(&self) -> Option<OffsetDateTime> { self.confirmed_at }
-    pub fn settled_at(&self) -> Option<OffsetDateTime> { self.settled_at }
-    pub fn blame(&self) -> &BlameInfo { &self.blame }
+    pub fn id(&self) -> BillId {
+        self.id
+    }
+    pub fn household_id(&self) -> HouseholdId {
+        self.household_id
+    }
+    pub fn bill_type_id(&self) -> Option<BillTypeId> {
+        self.bill_type_id
+    }
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+    pub fn category(&self) -> BillCategory {
+        self.category
+    }
+    pub fn period(&self) -> Period {
+        self.period
+    }
+    pub fn total_amount(&self) -> Money {
+        self.total_amount
+    }
+    pub fn status(&self) -> BillStatus {
+        self.status
+    }
+    pub fn split_method(&self) -> SplitMethod {
+        self.split_method
+    }
+    pub fn notes(&self) -> Option<&str> {
+        self.notes.as_deref()
+    }
+    pub fn created_by(&self) -> MemberId {
+        self.created_by
+    }
+    pub fn items(&self) -> &[BillItem] {
+        &self.items
+    }
+    pub fn splits(&self) -> &[BillSplit] {
+        &self.splits
+    }
+    pub fn created_at(&self) -> OffsetDateTime {
+        self.created_at
+    }
+    pub fn confirmed_at(&self) -> Option<OffsetDateTime> {
+        self.confirmed_at
+    }
+    pub fn settled_at(&self) -> Option<OffsetDateTime> {
+        self.settled_at
+    }
+    pub fn blame(&self) -> &BlameInfo {
+        &self.blame
+    }
 }

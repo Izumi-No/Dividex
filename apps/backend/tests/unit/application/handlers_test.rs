@@ -2,17 +2,23 @@
 //!
 //! Tests handler logic with mocked ports.
 
-use mockall::{mock, predicate::*};
-use std::sync::Arc;
-use backend::modules::identity::application::handlers::{AuthHandler, UserHandler};
-use backend::modules::identity::application::dtos::input::{LoginInput, RegisterInput, RefreshInput, RevokeInput, ChangePasswordInput};
-use backend::modules::identity::application::errors::ApplicationError;
-use backend::modules::identity::application::ports::{
-    EventPublisher, EventPublishError, PasswordHasher, PasswordHashError, SessionRepository, UserRepository, UserRepositoryError,
+use backend::modules::identity::application::dtos::input::{
+    ChangePasswordInput, LoginInput, RefreshInput, RegisterInput, RevokeInput,
 };
-use backend::modules::identity::domain::{User, UserId, Email, Role, PasswordHash, RefreshSession, SessionId, RefreshTokenHash, PlainPassword, DomainEvent};
+use backend::modules::identity::application::errors::ApplicationError;
 use backend::modules::identity::application::handlers::auth_handler::PasetoKeys;
+use backend::modules::identity::application::handlers::{AuthHandler, UserHandler};
+use backend::modules::identity::application::ports::{
+    EventPublishError, EventPublisher, PasswordHashError, PasswordHasher, SessionRepository,
+    UserRepository, UserRepositoryError,
+};
+use backend::modules::identity::domain::{
+    DomainEvent, Email, PasswordHash, PlainPassword, RefreshSession, RefreshTokenHash, Role,
+    SessionId, User, UserId,
+};
+use mockall::{mock, predicate::*};
 use sha2::Digest;
+use std::sync::Arc;
 use time::{Duration, OffsetDateTime};
 
 // Mock implementations using mock! macro
@@ -67,7 +73,14 @@ fn test_user() -> User {
     let id = UserId::from(uuid::Uuid::now_v7());
     let email = Email::try_from("test@test.com").unwrap();
     let password_hash = PasswordHash::from("$argon2id$v=19$m=19456,t=2,p=1$test".to_string());
-    User::rehydrate(id, email, Role::Member, password_hash, OffsetDateTime::now_utc(), OffsetDateTime::now_utc())
+    User::rehydrate(
+        id,
+        email,
+        Role::Member,
+        password_hash,
+        OffsetDateTime::now_utc(),
+        OffsetDateTime::now_utc(),
+    )
 }
 
 #[cfg(test)]
@@ -83,20 +96,22 @@ mod user_handler_tests {
         let email = Email::try_from("new@test.com").unwrap();
         let password_hash = PasswordHash::from("hashed".to_string());
 
-        mock_hasher.expect_hash()
+        mock_hasher
+            .expect_hash()
             .with(eq(PlainPassword::try_from("password123").unwrap()))
             .returning(move |_| Ok(password_hash.clone()));
 
-        mock_repo.expect_find_by_email()
+        mock_repo
+            .expect_find_by_email()
             .with(eq(email.clone()))
             .returning(|_| Ok(None));
 
-        mock_repo.expect_save()
+        mock_repo
+            .expect_save()
             .withf(move |u| u.email() == &email)
             .returning(|_| Ok(()));
 
-        mock_publisher.expect_publish()
-            .returning(|_| Ok(()));
+        mock_publisher.expect_publish().returning(|_| Ok(()));
 
         let user_handler = UserHandler::new(
             Arc::new(mock_repo),
@@ -104,10 +119,12 @@ mod user_handler_tests {
             Arc::new(mock_hasher),
         );
 
-        let result = user_handler.register(RegisterInput {
-            email: "new@test.com".into(),
-            password: "password123".into(),
-        }).await;
+        let result = user_handler
+            .register(RegisterInput {
+                email: "new@test.com".into(),
+                password: "password123".into(),
+            })
+            .await;
 
         assert!(result.is_ok());
         let user = result.unwrap();
@@ -124,11 +141,13 @@ mod user_handler_tests {
         let password_hash = PasswordHash::from("hashed".to_string());
 
         // hash is called first by RegisterUser::try_from_input
-        mock_hasher.expect_hash()
+        mock_hasher
+            .expect_hash()
             .with(eq(PlainPassword::try_from("password123").unwrap()))
             .returning(move |_| Ok(password_hash.clone()));
 
-        mock_repo.expect_find_by_email()
+        mock_repo
+            .expect_find_by_email()
             .with(eq(email))
             .returning(move |_| Ok(Some(test_user())));
 
@@ -140,10 +159,12 @@ mod user_handler_tests {
             Arc::new(mock_hasher),
         );
 
-        let result = user_handler.register(RegisterInput {
-            email: "existing@test.com".into(),
-            password: "password123".into(),
-        }).await;
+        let result = user_handler
+            .register(RegisterInput {
+                email: "existing@test.com".into(),
+                password: "password123".into(),
+            })
+            .await;
 
         assert!(matches!(result, Err(ApplicationError::UserAlreadyExists)));
     }
@@ -156,7 +177,8 @@ mod user_handler_tests {
         let user = test_user();
         let user_id = user.id();
 
-        mock_repo.expect_find_by_id()
+        mock_repo
+            .expect_find_by_id()
             .with(eq(user_id))
             .returning(move |_| Ok(Some(user.clone())));
 
@@ -179,7 +201,8 @@ mod user_handler_tests {
 
         let user_id = UserId::from(uuid::Uuid::now_v7());
 
-        mock_repo.expect_find_by_id()
+        mock_repo
+            .expect_find_by_id()
             .with(eq(user_id))
             .returning(|_| Ok(None));
 
@@ -204,23 +227,24 @@ mod user_handler_tests {
         let user_id = user.id();
         let new_hash = PasswordHash::from("new_hashed".to_string());
 
-        mock_repo.expect_find_by_id()
+        mock_repo
+            .expect_find_by_id()
             .with(eq(user_id))
             .returning(move |_| Ok(Some(user.clone())));
 
-        mock_hasher.expect_verify()
-            .returning(|_, _| Ok(true));
+        mock_hasher.expect_verify().returning(|_, _| Ok(true));
 
-        mock_hasher.expect_hash()
+        mock_hasher
+            .expect_hash()
             .with(eq(PlainPassword::try_from("newpassword456").unwrap()))
             .returning(move |_| Ok(new_hash.clone()));
 
-        mock_repo.expect_save()
+        mock_repo
+            .expect_save()
             .withf(move |u| u.password_hash().as_ref() == "new_hashed")
             .returning(|_| Ok(()));
 
-        mock_publisher.expect_publish()
-            .returning(|_| Ok(()));
+        mock_publisher.expect_publish().returning(|_| Ok(()));
 
         let user_handler = UserHandler::new(
             Arc::new(mock_repo),
@@ -228,13 +252,15 @@ mod user_handler_tests {
             Arc::new(mock_hasher),
         );
 
-        let result = user_handler.change_password(
-            user_id,
-            ChangePasswordInput {
-                current_password: "oldpassword123".into(),
-                new_password: "newpassword456".into(),
-            }
-        ).await;
+        let result = user_handler
+            .change_password(
+                user_id,
+                ChangePasswordInput {
+                    current_password: "oldpassword123".into(),
+                    new_password: "newpassword456".into(),
+                },
+            )
+            .await;
 
         assert!(result.is_ok());
     }
@@ -247,12 +273,12 @@ mod user_handler_tests {
         let user = test_user();
         let user_id = user.id();
 
-        mock_repo.expect_find_by_id()
+        mock_repo
+            .expect_find_by_id()
             .with(eq(user_id))
             .returning(move |_| Ok(Some(test_user())));
 
-        mock_hasher.expect_verify()
-            .returning(|_, _| Ok(false));
+        mock_hasher.expect_verify().returning(|_, _| Ok(false));
 
         let user_handler = UserHandler::new(
             Arc::new(mock_repo),
@@ -260,13 +286,15 @@ mod user_handler_tests {
             Arc::new(mock_hasher),
         );
 
-        let result = user_handler.change_password(
-            user_id,
-            ChangePasswordInput {
-                current_password: "wrongpassword".into(),
-                new_password: "newpassword456".into(),
-            }
-        ).await;
+        let result = user_handler
+            .change_password(
+                user_id,
+                ChangePasswordInput {
+                    current_password: "wrongpassword".into(),
+                    new_password: "newpassword456".into(),
+                },
+            )
+            .await;
 
         assert!(matches!(result, Err(ApplicationError::InvalidCredentials)));
     }
@@ -287,18 +315,16 @@ mod auth_handler_tests {
         let user = test_user();
         let email = user.email().clone();
 
-        mock_repo.expect_find_by_email()
+        mock_repo
+            .expect_find_by_email()
             .with(eq(email.clone()))
             .returning(move |_| Ok(Some(user.clone())));
 
-        mock_hasher.expect_verify()
-            .returning(|_, _| Ok(true));
+        mock_hasher.expect_verify().returning(|_, _| Ok(true));
 
-        mock_session_repo.expect_save()
-            .returning(|_| Ok(()));
+        mock_session_repo.expect_save().returning(|_| Ok(()));
 
-        mock_publisher.expect_publish()
-            .returning(|_| Ok(()));
+        mock_publisher.expect_publish().returning(|_| Ok(()));
 
         let auth_handler = AuthHandler::new(
             Arc::new(mock_repo),
@@ -310,10 +336,12 @@ mod auth_handler_tests {
             paseto_keys,
         );
 
-        let result = auth_handler.login(LoginInput {
-            email: "test@test.com".into(),
-            password: "password123".into(),
-        }).await;
+        let result = auth_handler
+            .login(LoginInput {
+                email: "test@test.com".into(),
+                password: "password123".into(),
+            })
+            .await;
 
         assert!(result.is_ok());
         let tokens = result.unwrap();
@@ -330,12 +358,12 @@ mod auth_handler_tests {
         let user = test_user();
         let email = user.email().clone();
 
-        mock_repo.expect_find_by_email()
+        mock_repo
+            .expect_find_by_email()
             .with(eq(email))
             .returning(move |_| Ok(Some(test_user())));
 
-        mock_hasher.expect_verify()
-            .returning(|_, _| Ok(false));
+        mock_hasher.expect_verify().returning(|_, _| Ok(false));
 
         let auth_handler = AuthHandler::new(
             Arc::new(mock_repo),
@@ -347,10 +375,12 @@ mod auth_handler_tests {
             paseto_keys,
         );
 
-        let result = auth_handler.login(LoginInput {
-            email: "test@test.com".into(),
-            password: "wrongpassword".into(),
-        }).await;
+        let result = auth_handler
+            .login(LoginInput {
+                email: "test@test.com".into(),
+                password: "wrongpassword".into(),
+            })
+            .await;
 
         assert!(matches!(result, Err(ApplicationError::InvalidCredentials)));
     }
@@ -364,14 +394,14 @@ mod auth_handler_tests {
 
         let user_id = UserId::from(uuid::Uuid::now_v7());
         let session_id = SessionId::from(uuid::Uuid::now_v7());
-        
+
         // Generate a token and its proper hash
         let refresh_token = "test_refresh_token_123";
         let mut hasher = sha2::Sha256::new();
         hasher.update(refresh_token.as_bytes());
         let result = hasher.finalize();
         let token_hash = RefreshTokenHash::from(format!("sha256:{:x}", result));
-        
+
         let now = OffsetDateTime::now_utc();
         let expires_at = now + Duration::days(7);
 
@@ -384,17 +414,20 @@ mod auth_handler_tests {
             now,
         );
 
-        mock_session_repo.expect_find_by_id()
+        mock_session_repo
+            .expect_find_by_id()
             .with(eq(session_id))
             .returning(move |_| Ok(Some(old_session.clone())));
 
         // Save called twice: once for revoking old, once for new session
-        mock_session_repo.expect_save()
+        mock_session_repo
+            .expect_save()
             .times(2)
             .returning(|_| Ok(()));
 
         // Publish called twice: once for old session revoked event, once for new session issued event
-        mock_publisher.expect_publish()
+        mock_publisher
+            .expect_publish()
             .times(2)
             .returning(|_| Ok(()));
 
@@ -408,10 +441,12 @@ mod auth_handler_tests {
             paseto_keys,
         );
 
-        let result = auth_handler.refresh_token(RefreshInput {
-            session_id: session_id.to_string(),
-            refresh_token: refresh_token.into(),
-        }).await;
+        let result = auth_handler
+            .refresh_token(RefreshInput {
+                session_id: session_id.to_string(),
+                refresh_token: refresh_token.into(),
+            })
+            .await;
 
         if let Err(ref e) = result {
             eprintln!("Error: {:?}", e);
@@ -433,16 +468,11 @@ mod auth_handler_tests {
         let now = OffsetDateTime::now_utc();
         let expires_at = now + Duration::days(7);
 
-        let session = RefreshSession::rehydrate(
-            session_id,
-            user_id,
-            token_hash,
-            expires_at,
-            None,
-            now,
-        );
+        let session =
+            RefreshSession::rehydrate(session_id, user_id, token_hash, expires_at, None, now);
 
-        mock_session_repo.expect_find_by_id()
+        mock_session_repo
+            .expect_find_by_id()
             .with(eq(session_id))
             .returning(move |_| Ok(Some(session.clone())));
 
@@ -456,10 +486,12 @@ mod auth_handler_tests {
             paseto_keys,
         );
 
-        let result = auth_handler.refresh_token(RefreshInput {
-            session_id: session_id.to_string(),
-            refresh_token: "wrong_token".into(),
-        }).await;
+        let result = auth_handler
+            .refresh_token(RefreshInput {
+                session_id: session_id.to_string(),
+                refresh_token: "wrong_token".into(),
+            })
+            .await;
 
         assert!(matches!(result, Err(ApplicationError::InvalidToken)));
     }
@@ -476,24 +508,17 @@ mod auth_handler_tests {
         let expires_at = now + Duration::days(7);
         let token_hash = RefreshTokenHash::from("token_hash".to_string());
 
-        let session = RefreshSession::rehydrate(
-            session_id,
-            user_id,
-            token_hash,
-            expires_at,
-            None,
-            now,
-        );
+        let session =
+            RefreshSession::rehydrate(session_id, user_id, token_hash, expires_at, None, now);
 
-        mock_session_repo.expect_find_by_id()
+        mock_session_repo
+            .expect_find_by_id()
             .with(eq(session_id))
             .returning(move |_| Ok(Some(session.clone())));
 
-        mock_session_repo.expect_save()
-            .returning(|_| Ok(()));
+        mock_session_repo.expect_save().returning(|_| Ok(()));
 
-        mock_publisher.expect_publish()
-            .returning(|_| Ok(()));
+        mock_publisher.expect_publish().returning(|_| Ok(()));
 
         let auth_handler = AuthHandler::new(
             Arc::new(MockUserRepo::new()),
@@ -505,9 +530,11 @@ mod auth_handler_tests {
             paseto_keys,
         );
 
-        let result = auth_handler.logout(RevokeInput {
-            session_id: session_id.to_string(),
-        }).await;
+        let result = auth_handler
+            .logout(RevokeInput {
+                session_id: session_id.to_string(),
+            })
+            .await;
 
         assert!(result.is_ok());
     }

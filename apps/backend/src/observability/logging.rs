@@ -4,11 +4,11 @@
 
 #[cfg(feature = "observability")]
 use {
-    serde::Serialize,
-    tracing::field::{Visit, Field},
-    std::fmt::Debug,
     opentelemetry::Context,
     opentelemetry::trace::TraceContextExt,
+    serde::Serialize,
+    std::fmt::Debug,
+    tracing::field::{Field, Visit},
 };
 
 #[cfg(feature = "observability")]
@@ -38,11 +38,15 @@ impl JsonFields {
 #[cfg(feature = "observability")]
 impl Visit for JsonFields {
     fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
-        self.fields.insert(field.name().to_string(), serde_json::json!(format!("{:?}", value)));
+        self.fields.insert(
+            field.name().to_string(),
+            serde_json::json!(format!("{:?}", value)),
+        );
     }
 
     fn record_str(&mut self, field: &Field, value: &str) {
-        self.fields.insert(field.name().to_string(), serde_json::json!(value));
+        self.fields
+            .insert(field.name().to_string(), serde_json::json!(value));
     }
 }
 
@@ -52,7 +56,7 @@ pub fn current_trace_context() -> Option<(String, String)> {
     let ctx = Context::current();
     let span_ref = ctx.span();
     let span_ctx = span_ref.span_context();
-    
+
     if span_ctx.is_valid() {
         let trace_id = span_ctx.trace_id().to_string();
         let span_id = span_ctx.span_id().to_string();

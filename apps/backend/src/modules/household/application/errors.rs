@@ -39,9 +39,10 @@ impl From<HouseholdError> for ApplicationError {
             HouseholdError::MemberNotFound => ApplicationError::MemberNotFound,
             HouseholdError::MemberAlreadyExists => ApplicationError::MemberAlreadyExists,
             HouseholdError::LastAdmin => ApplicationError::LastAdmin,
-            HouseholdError::EmptyName => ApplicationError::Validation("Household name cannot be empty".to_string()),
+            HouseholdError::EmptyName => {
+                ApplicationError::Validation("Household name cannot be empty".to_string())
+            }
             _ => ApplicationError::Domain(err),
         }
     }
 }
-

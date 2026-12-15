@@ -1,7 +1,7 @@
 use crate::modules::identity::application::dtos::input::RegisterInput;
-use crate::modules::identity::domain::{Email, PasswordHash, Role};
-use crate::modules::identity::application::ports::PasswordHasher;
 use crate::modules::identity::application::errors::ApplicationError;
+use crate::modules::identity::application::ports::PasswordHasher;
+use crate::modules::identity::domain::{Email, PasswordHash, Role};
 
 #[derive(Debug, Clone)]
 pub struct RegisterUser {
@@ -16,7 +16,8 @@ impl RegisterUser {
         hasher: &impl PasswordHasher,
     ) -> Result<Self, ApplicationError> {
         let email = input.email.parse()?;
-        let password = crate::modules::identity::domain::PlainPassword::try_from(input.password.as_str())?;
+        let password =
+            crate::modules::identity::domain::PlainPassword::try_from(input.password.as_str())?;
         let password_hash = hasher.hash(&password).await?;
         let role = Role::default();
 

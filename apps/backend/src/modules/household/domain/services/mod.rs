@@ -1,3 +1,3 @@
 pub mod split_calculator;
 
-pub use split_calculator::{SplitCalculator, MemberSplit};
+pub use split_calculator::{MemberSplit, SplitCalculator};

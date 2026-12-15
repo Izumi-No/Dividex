@@ -1,8 +1,8 @@
-use crate::modules::billing::domain::services::{OcrService, OcrError};
-use crate::modules::billing::domain::value_objects::{OcrResult, OcrItem};
+use crate::modules::billing::domain::services::{OcrError, OcrService};
+use crate::modules::billing::domain::value_objects::{OcrItem, OcrResult};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use sha2::{Sha256, Digest};
+use sha2::{Digest, Sha256};
 use std::time::Duration;
 
 /// Enhanced OCR service that combines Tesseract + Nemotron Vision with confidence gating
@@ -49,7 +49,10 @@ where
     }
 
     /// Process image with confidence-gated LLM enhancement
-    pub async fn process_with_enhancement(&self, image_bytes: &[u8]) -> Result<EnhancedOcrResult, OcrError> {
+    pub async fn process_with_enhancement(
+        &self,
+        image_bytes: &[u8],
+    ) -> Result<EnhancedOcrResult, OcrError> {
         // 1. Check cache first
         let cache_key = self.cache_key(image_bytes);
         if let Some(cached) = self.cache.get(&cache_key).await? {
@@ -80,7 +83,9 @@ where
         };
 
         // 6. Cache the result
-        self.cache.set(&cache_key, &final_result, Duration::from_secs(24 * 3600)).await?;
+        self.cache
+            .set(&cache_key, &final_result, Duration::from_secs(24 * 3600))
+            .await?;
 
         Ok(final_result)
     }
@@ -89,12 +94,18 @@ where
         // Invoke Nemotron if:
         // - Tesseract confidence below threshold
         // - Brazilian fiscal document detected
-        tesseract_result.confidence < self.confidence_threshold || tesseract_result.is_brazilian_fiscal_document()
+        tesseract_result.confidence < self.confidence_threshold
+            || tesseract_result.is_brazilian_fiscal_document()
     }
 
-    fn merge_results(&self, tesseract: OcrResult, nemotron: OcrResult) -> Result<EnhancedOcrResult, OcrError> {
+    fn merge_results(
+        &self,
+        tesseract: OcrResult,
+        nemotron: OcrResult,
+    ) -> Result<EnhancedOcrResult, OcrError> {
         // Weighted merge: OCR 0.4 + Nemotron 0.6
-        let final_confidence = tesseract.confidence * self.ocr_weight + nemotron.confidence * self.nemotron_weight;
+        let final_confidence =
+            tesseract.confidence * self.ocr_weight + nemotron.confidence * self.nemotron_weight;
 
         // Merge items (prefer Nemotron for item details if higher confidence)
         let merged_items = self.merge_items(tesseract.items, nemotron.items);
@@ -138,7 +149,11 @@ where
         })
     }
 
-    fn merge_items(&self, tesseract_items: Vec<OcrItem>, nemotron_items: Vec<OcrItem>) -> Vec<OcrItem> {
+    fn merge_items(
+        &self,
+        tesseract_items: Vec<OcrItem>,
+        nemotron_items: Vec<OcrItem>,
+    ) -> Vec<OcrItem> {
         // Simple merge: use Nemotron items if available and confident, else Tesseract
         if nemotron_items.is_empty() {
             return tesseract_items;
@@ -183,7 +198,12 @@ impl<T: NemotronVisionClient + ?Sized> NemotronVisionClient for std::sync::Arc<T
 #[async_trait]
 pub trait OcrCache: Send + Sync {
     async fn get(&self, key: &str) -> Result<Option<EnhancedOcrResult>, OcrError>;
-    async fn set(&self, key: &str, value: &EnhancedOcrResult, ttl: Duration) -> Result<(), OcrError>;
+    async fn set(
+        &self,
+        key: &str,
+        value: &EnhancedOcrResult,
+        ttl: Duration,
+    ) -> Result<(), OcrError>;
 }
 
 #[async_trait]
@@ -191,7 +211,12 @@ impl<T: OcrCache + ?Sized> OcrCache for std::sync::Arc<T> {
     async fn get(&self, key: &str) -> Result<Option<EnhancedOcrResult>, OcrError> {
         (**self).get(key).await
     }
-    async fn set(&self, key: &str, value: &EnhancedOcrResult, ttl: Duration) -> Result<(), OcrError> {
+    async fn set(
+        &self,
+        key: &str,
+        value: &EnhancedOcrResult,
+        ttl: Duration,
+    ) -> Result<(), OcrError> {
         (**self).set(key, value, ttl).await
     }
 }
@@ -199,7 +224,9 @@ impl<T: OcrCache + ?Sized> OcrCache for std::sync::Arc<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::billing::domain::value_objects::{OcrResult, OcrItem, BillCategory, ItemCategory};
+    use crate::modules::billing::domain::value_objects::{
+        BillCategory, ItemCategory, OcrItem, OcrResult,
+    };
     use crate::modules::household::domain::value_objects::Money;
     use rust_decimal::Decimal;
 
@@ -225,8 +252,12 @@ mod tests {
                 raw_text: None,
             })
         }
-        async fn process_pdf(&self, _: &[u8]) -> Result<OcrResult, OcrError> { unimplemented!() }
-        fn supported_formats(&self) -> Vec<String> { vec!["image/png".to_string()] }
+        async fn process_pdf(&self, _: &[u8]) -> Result<OcrResult, OcrError> {
+            unimplemented!()
+        }
+        fn supported_formats(&self) -> Vec<String> {
+            vec!["image/png".to_string()]
+        }
     }
 
     struct MockNemotron;
@@ -251,14 +282,20 @@ mod tests {
                 raw_text: None,
             })
         }
-        async fn process_pdf(&self, _: &[u8]) -> Result<OcrResult, OcrError> { unimplemented!() }
+        async fn process_pdf(&self, _: &[u8]) -> Result<OcrResult, OcrError> {
+            unimplemented!()
+        }
     }
 
     struct MockCache;
     #[async_trait]
     impl OcrCache for MockCache {
-        async fn get(&self, _: &str) -> Result<Option<EnhancedOcrResult>, OcrError> { Ok(None) }
-        async fn set(&self, _: &str, _: &EnhancedOcrResult, _: Duration) -> Result<(), OcrError> { Ok(()) }
+        async fn get(&self, _: &str) -> Result<Option<EnhancedOcrResult>, OcrError> {
+            Ok(None)
+        }
+        async fn set(&self, _: &str, _: &EnhancedOcrResult, _: Duration) -> Result<(), OcrError> {
+            Ok(())
+        }
     }
 
     #[tokio::test]
@@ -267,10 +304,10 @@ mod tests {
             MockTesseract,
             MockNemotron,
             MockCache,
-            0.85,  // confidence threshold
-            0.4,   // OCR weight
-            0.6,   // Nemotron weight
-            0.90,  // auto-create threshold
+            0.85, // confidence threshold
+            0.4,  // OCR weight
+            0.6,  // Nemotron weight
+            0.90, // auto-create threshold
         );
 
         let result = service.process_with_enhancement(b"test").await.unwrap();
@@ -296,8 +333,12 @@ mod tests {
                     raw_text: None,
                 })
             }
-            async fn process_pdf(&self, _: &[u8]) -> Result<OcrResult, OcrError> { unimplemented!() }
-            fn supported_formats(&self) -> Vec<String> { vec![] }
+            async fn process_pdf(&self, _: &[u8]) -> Result<OcrResult, OcrError> {
+                unimplemented!()
+            }
+            fn supported_formats(&self) -> Vec<String> {
+                vec![]
+            }
         }
 
         let service = EnhancedOcrService::new(

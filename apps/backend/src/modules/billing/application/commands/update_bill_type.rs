@@ -1,6 +1,6 @@
+use crate::modules::billing::application::errors::ApplicationError;
 use crate::modules::billing::domain::aggregates::RecurrenceRule;
 use crate::modules::billing::domain::value_objects::{BillCategory, BillTypeId};
-use crate::modules::billing::application::errors::ApplicationError;
 
 #[derive(Debug, Clone)]
 pub struct UpdateBillTypeCommand {
@@ -18,10 +18,13 @@ impl UpdateBillTypeCommand {
         recurrence: Option<RecurrenceRule>,
     ) -> Result<Self, ApplicationError> {
         if name.trim().is_empty() {
-            return Err(ApplicationError::Validation("Bill type name cannot be empty".to_string()));
+            return Err(ApplicationError::Validation(
+                "Bill type name cannot be empty".to_string(),
+            ));
         }
 
-        let category = category.parse()
+        let category = category
+            .parse()
             .map_err(|_| ApplicationError::Validation("Invalid bill category".to_string()))?;
 
         Ok(Self {

@@ -1,14 +1,14 @@
 //! OpenTelemetry tracing setup for Jaeger/Tempo
 //!
 //! This module is only compiled when the "observability" feature is enabled.
-//! 
+//!
 //! Note: OTLP export is disabled due to API instability. Use tracing-subscriber JSON output
 //! which can be scraped by Promtail/Loki or forwarded to OTLP collector via agent.
 
 #[cfg(feature = "observability")]
 use {
-    tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer},
     std::sync::OnceLock,
+    tracing_subscriber::{EnvFilter, Layer, layer::SubscriberExt, util::SubscriberInitExt},
 };
 
 #[cfg(feature = "observability")]

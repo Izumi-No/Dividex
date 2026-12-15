@@ -1,6 +1,6 @@
-use crate::modules::household::domain::value_objects::MemberId;
 use crate::modules::billing::application::errors::ApplicationError;
 use crate::modules::billing::domain::value_objects::BillId;
+use crate::modules::household::domain::value_objects::MemberId;
 
 #[derive(Debug, Clone)]
 pub struct ConfirmBillCommand {

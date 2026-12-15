@@ -81,7 +81,10 @@ impl MultiModuleOutboxPublisher {
     }
 
     async fn run(mut self) {
-        info!("Starting multi-module outbox publisher for modules: {:?}", self.module_streams.keys().collect::<Vec<_>>());
+        info!(
+            "Starting multi-module outbox publisher for modules: {:?}",
+            self.module_streams.keys().collect::<Vec<_>>()
+        );
         let mut publish_interval = interval(self.config.poll_interval);
         let mut prune_interval = interval(self.config.prune_interval);
         // The first tick completes immediately; skip it so pruning does not run
@@ -173,13 +176,16 @@ impl MultiModuleOutboxPublisher {
                         .bind(id)
                         .execute(&self.pool)
                         .await?;
-                        debug!("Published event {} from module {} to stream {}", id, module, stream_name);
+                        debug!(
+                            "Published event {} from module {} to stream {}",
+                            id, module, stream_name
+                        );
                     }
                     Err(e) => {
                         // Increment attempts and store error
                         let new_attempts = attempts + 1;
                         let error_msg = e.to_string();
-                        
+
                         sqlx::query(
                             r#"
                             UPDATE outbox
@@ -240,7 +246,10 @@ impl MultiModuleOutboxPublisher {
         .rows_affected();
 
         if deleted > 0 {
-            info!("Pruned {} published outbox rows older than {:?}", deleted, self.config.prune_retention);
+            info!(
+                "Pruned {} published outbox rows older than {:?}",
+                deleted, self.config.prune_retention
+            );
         }
 
         Ok(deleted)

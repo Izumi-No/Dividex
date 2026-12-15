@@ -1,5 +1,5 @@
 use crate::modules::billing::domain::value_objects::BillTypeId;
-use crate::modules::household::domain::value_objects::{MemberId, HouseholdId};
+use crate::modules::household::domain::value_objects::{HouseholdId, MemberId};
 use garde::Validate;
 use serde::Deserialize;
 use time::Date;

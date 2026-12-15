@@ -1,7 +1,9 @@
-pub mod split_calculator;
-pub mod ocr_service;
 pub mod enhanced_ocr_service;
+pub mod ocr_service;
+pub mod split_calculator;
 
-pub use split_calculator::{SplitCalculator};
-pub use ocr_service::{OcrService, OcrError};
-pub use enhanced_ocr_service::{EnhancedOcrService, EnhancedOcrResult, NemotronVisionClient, OcrCache};
+pub use enhanced_ocr_service::{
+    EnhancedOcrResult, EnhancedOcrService, NemotronVisionClient, OcrCache,
+};
+pub use ocr_service::{OcrError, OcrService};
+pub use split_calculator::SplitCalculator;

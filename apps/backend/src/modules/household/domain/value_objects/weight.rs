@@ -18,7 +18,10 @@ impl Weight {
     /// Creates Weight from basis points (0-10000)
     pub fn from_basis_points(bps: u32) -> Result<Self, WeightError> {
         if bps > Self::MAX {
-            return Err(WeightError::ExceedsMaximum { max: Self::MAX, given: bps });
+            return Err(WeightError::ExceedsMaximum {
+                max: Self::MAX,
+                given: bps,
+            });
         }
         Ok(Self(bps))
     }
@@ -59,7 +62,9 @@ impl FromStr for Weight {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let cleaned = s.replace(['%', ' '], "");
-        let pct = cleaned.parse::<f64>().map_err(|_| WeightError::InvalidFormat)?;
+        let pct = cleaned
+            .parse::<f64>()
+            .map_err(|_| WeightError::InvalidFormat)?;
         Self::from_percentage(pct)
     }
 }

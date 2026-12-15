@@ -1,6 +1,6 @@
-use crate::modules::billing::domain::value_objects::{BillItemId, BillItemSplitId};
-use crate::modules::household::domain::value_objects::{Weight, Money, MemberId};
 use crate::modules::billing::domain::errors::BillingError;
+use crate::modules::billing::domain::value_objects::{BillItemId, BillItemSplitId};
+use crate::modules::household::domain::value_objects::{MemberId, Money, Weight};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,13 +51,27 @@ impl BillItemSplit {
         }
     }
 
-    pub fn id(&self) -> BillItemSplitId { self.id }
-    pub fn bill_item_id(&self) -> BillItemId { self.bill_item_id }
-    pub fn member_id(&self) -> MemberId { self.member_id }
-    pub fn weight(&self) -> Weight { self.weight }
-    pub fn amount_calculated(&self) -> Money { self.amount_calculated }
-    pub fn set_amount_calculated(&mut self, amount: Money) { self.amount_calculated = amount; }
-    pub fn is_custom(&self) -> bool { self.is_custom }
+    pub fn id(&self) -> BillItemSplitId {
+        self.id
+    }
+    pub fn bill_item_id(&self) -> BillItemId {
+        self.bill_item_id
+    }
+    pub fn member_id(&self) -> MemberId {
+        self.member_id
+    }
+    pub fn weight(&self) -> Weight {
+        self.weight
+    }
+    pub fn amount_calculated(&self) -> Money {
+        self.amount_calculated
+    }
+    pub fn set_amount_calculated(&mut self, amount: Money) {
+        self.amount_calculated = amount;
+    }
+    pub fn is_custom(&self) -> bool {
+        self.is_custom
+    }
 
     pub fn recalculate(&mut self, total_amount: Money) -> Result<(), BillingError> {
         self.amount_calculated = total_amount.mul(self.weight.as_decimal())?;

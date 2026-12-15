@@ -1,8 +1,13 @@
-use crate::modules::identity::application::ports::password_hasher::{PasswordHasher, PasswordHashError};
+use crate::modules::identity::application::ports::password_hasher::{
+    PasswordHashError, PasswordHasher,
+};
 use crate::modules::identity::domain::{PasswordHash, PlainPassword};
 use argon2::{
-    password_hash::{rand_core::OsRng, PasswordHash as Argon2PasswordHash, PasswordHasher as Argon2PasswordHasherTrait, PasswordVerifier, SaltString},
-    Argon2, Algorithm, Params, Version,
+    Algorithm, Argon2, Params, Version,
+    password_hash::{
+        PasswordHash as Argon2PasswordHash, PasswordHasher as Argon2PasswordHasherTrait,
+        PasswordVerifier, SaltString, rand_core::OsRng,
+    },
 };
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -152,10 +157,12 @@ mod tests {
 
         let hash = hasher.hash(&password).await.unwrap();
         assert!(hasher.verify(&password, &hash).await.unwrap());
-        assert!(!hasher
-            .verify(&PlainPassword::try_from("wrong-password").unwrap(), &hash)
-            .await
-            .unwrap());
+        assert!(
+            !hasher
+                .verify(&PlainPassword::try_from("wrong-password").unwrap(), &hash)
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]

@@ -1,5 +1,7 @@
-use crate::modules::billing::domain::value_objects::{BillCategory, BillId, BillTypeId, BillItemId};
-use crate::modules::household::domain::value_objects::{Money, MemberId, HouseholdId};
+use crate::modules::billing::domain::value_objects::{
+    BillCategory, BillId, BillItemId, BillTypeId,
+};
+use crate::modules::household::domain::value_objects::{HouseholdId, MemberId, Money};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 

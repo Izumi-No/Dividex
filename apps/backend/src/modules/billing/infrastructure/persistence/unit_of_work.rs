@@ -1,7 +1,9 @@
-use crate::modules::billing::domain::entities::{BillItem, BillSplit, BillItemSplit};
-use crate::modules::billing::domain::repositories::BillRepositoryError;
 use crate::modules::billing::domain::aggregates::{Bill, BillType};
-use crate::modules::billing::domain::value_objects::{BillId, BillTypeId, BillItemId, BillSplitId, BillItemSplitId};
+use crate::modules::billing::domain::entities::{BillItem, BillItemSplit, BillSplit};
+use crate::modules::billing::domain::repositories::BillRepositoryError;
+use crate::modules::billing::domain::value_objects::{
+    BillId, BillItemId, BillItemSplitId, BillSplitId, BillTypeId,
+};
 
 use crate::modules::household::domain::aggregates::Household;
 use crate::modules::household::domain::entities::Member;
@@ -118,11 +120,23 @@ impl BillingUnitOfWork {
             None => return Ok(None),
         };
 
-        let household_id = HouseholdId::from(row.try_get::<Uuid, _>("id").map_err(HouseholdRepositoryError::Database)?);
-        let name: String = row.try_get("name").map_err(HouseholdRepositoryError::Database)?;
-        let created_by = UserId::from(row.try_get::<Uuid, _>("created_by").map_err(HouseholdRepositoryError::Database)?);
-        let created_at: OffsetDateTime = row.try_get("created_at").map_err(HouseholdRepositoryError::Database)?;
-        let updated_at: OffsetDateTime = row.try_get("updated_at").map_err(HouseholdRepositoryError::Database)?;
+        let household_id = HouseholdId::from(
+            row.try_get::<Uuid, _>("id")
+                .map_err(HouseholdRepositoryError::Database)?,
+        );
+        let name: String = row
+            .try_get("name")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let created_by = UserId::from(
+            row.try_get::<Uuid, _>("created_by")
+                .map_err(HouseholdRepositoryError::Database)?,
+        );
+        let created_at: OffsetDateTime = row
+            .try_get("created_at")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let updated_at: OffsetDateTime = row
+            .try_get("updated_at")
+            .map_err(HouseholdRepositoryError::Database)?;
 
         let members = self.find_members_by_household(&household_id).await?;
 
@@ -155,15 +169,19 @@ impl BillingUnitOfWork {
 
         match row {
             Some(row) => {
-                let household_id =
-                    HouseholdId::from(row.try_get::<Uuid, _>("id").map_err(HouseholdRepositoryError::Database)?);
+                let household_id = HouseholdId::from(
+                    row.try_get::<Uuid, _>("id")
+                        .map_err(HouseholdRepositoryError::Database)?,
+                );
                 self.find_household_by_id(&household_id).await
             }
             None => Ok(None),
         }
     }
 
-    pub async fn find_all_households(&mut self) -> Result<Vec<Household>, HouseholdRepositoryError> {
+    pub async fn find_all_households(
+        &mut self,
+    ) -> Result<Vec<Household>, HouseholdRepositoryError> {
         // Single JOIN query: avoids the N+1 caused by loading members per
         // household in a separate round trip.
         let rows = sqlx::query(
@@ -191,25 +209,45 @@ impl BillingUnitOfWork {
         .await
         .map_err(HouseholdRepositoryError::Database)?;
 
-        let mut grouped: Vec<(HouseholdId, String, UserId, OffsetDateTime, OffsetDateTime, Vec<Member>)> =
-            Vec::with_capacity(rows.len());
-        let mut index_by_id: std::collections::HashMap<HouseholdId, usize> = std::collections::HashMap::new();
+        let mut grouped: Vec<(
+            HouseholdId,
+            String,
+            UserId,
+            OffsetDateTime,
+            OffsetDateTime,
+            Vec<Member>,
+        )> = Vec::with_capacity(rows.len());
+        let mut index_by_id: std::collections::HashMap<HouseholdId, usize> =
+            std::collections::HashMap::new();
 
         for row in rows {
             let household_id = HouseholdId::from(
-                row.try_get::<Uuid, _>("household_id").map_err(HouseholdRepositoryError::Database)?,
+                row.try_get::<Uuid, _>("household_id")
+                    .map_err(HouseholdRepositoryError::Database)?,
             );
-            let name: String = row.try_get("household_name").map_err(HouseholdRepositoryError::Database)?;
+            let name: String = row
+                .try_get("household_name")
+                .map_err(HouseholdRepositoryError::Database)?;
             let created_by = UserId::from(
-                row.try_get::<Uuid, _>("created_by").map_err(HouseholdRepositoryError::Database)?,
+                row.try_get::<Uuid, _>("created_by")
+                    .map_err(HouseholdRepositoryError::Database)?,
             );
-            let created_at: OffsetDateTime =
-                row.try_get("created_at").map_err(HouseholdRepositoryError::Database)?;
-            let updated_at: OffsetDateTime =
-                row.try_get("updated_at").map_err(HouseholdRepositoryError::Database)?;
+            let created_at: OffsetDateTime = row
+                .try_get("created_at")
+                .map_err(HouseholdRepositoryError::Database)?;
+            let updated_at: OffsetDateTime = row
+                .try_get("updated_at")
+                .map_err(HouseholdRepositoryError::Database)?;
 
             let slot = *index_by_id.entry(household_id).or_insert_with(|| {
-                grouped.push((household_id, name.clone(), created_by, created_at, updated_at, Vec::new()));
+                grouped.push((
+                    household_id,
+                    name.clone(),
+                    created_by,
+                    created_at,
+                    updated_at,
+                    Vec::new(),
+                ));
                 grouped.len() - 1
             });
 
@@ -316,14 +354,30 @@ impl BillingUnitOfWork {
     }
 
     fn row_to_member(row: &sqlx::postgres::PgRow) -> Result<Member, HouseholdRepositoryError> {
-        let id: Uuid = row.try_get("id").map_err(HouseholdRepositoryError::Database)?;
-        let household_id: Uuid = row.try_get("household_id").map_err(HouseholdRepositoryError::Database)?;
-        let user_id: Uuid = row.try_get("user_id").map_err(HouseholdRepositoryError::Database)?;
-        let name: String = row.try_get("name").map_err(HouseholdRepositoryError::Database)?;
-        let weight_bps: i32 = row.try_get("weight_bps").map_err(HouseholdRepositoryError::Database)?;
-        let is_admin: bool = row.try_get("is_admin").map_err(HouseholdRepositoryError::Database)?;
-        let joined_at: OffsetDateTime = row.try_get("joined_at").map_err(HouseholdRepositoryError::Database)?;
-        let left_at: Option<OffsetDateTime> = row.try_get("left_at").map_err(HouseholdRepositoryError::Database)?;
+        let id: Uuid = row
+            .try_get("id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let household_id: Uuid = row
+            .try_get("household_id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let user_id: Uuid = row
+            .try_get("user_id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let name: String = row
+            .try_get("name")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let weight_bps: i32 = row
+            .try_get("weight_bps")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let is_admin: bool = row
+            .try_get("is_admin")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let joined_at: OffsetDateTime = row
+            .try_get("joined_at")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let left_at: Option<OffsetDateTime> = row
+            .try_get("left_at")
+            .map_err(HouseholdRepositoryError::Database)?;
 
         let weight = Weight::from_basis_points(weight_bps as u32).map_err(|_| {
             HouseholdRepositoryError::Database(sqlx::Error::Decode("invalid weight".into()))
@@ -345,17 +399,33 @@ impl BillingUnitOfWork {
     ///
     /// The JOIN aliases member columns (`member_id`, `member_household_id`,
     /// `member_name`) to avoid colliding with the household columns.
-    fn row_to_joined_member(row: &sqlx::postgres::PgRow) -> Result<Member, HouseholdRepositoryError> {
-        let id: Uuid = row.try_get("member_id").map_err(HouseholdRepositoryError::Database)?;
+    fn row_to_joined_member(
+        row: &sqlx::postgres::PgRow,
+    ) -> Result<Member, HouseholdRepositoryError> {
+        let id: Uuid = row
+            .try_get("member_id")
+            .map_err(HouseholdRepositoryError::Database)?;
         let household_id: Uuid = row
             .try_get("member_household_id")
             .map_err(HouseholdRepositoryError::Database)?;
-        let user_id: Uuid = row.try_get("user_id").map_err(HouseholdRepositoryError::Database)?;
-        let name: String = row.try_get("member_name").map_err(HouseholdRepositoryError::Database)?;
-        let weight_bps: i32 = row.try_get("weight_bps").map_err(HouseholdRepositoryError::Database)?;
-        let is_admin: bool = row.try_get("is_admin").map_err(HouseholdRepositoryError::Database)?;
-        let joined_at: OffsetDateTime = row.try_get("joined_at").map_err(HouseholdRepositoryError::Database)?;
-        let left_at: Option<OffsetDateTime> = row.try_get("left_at").map_err(HouseholdRepositoryError::Database)?;
+        let user_id: Uuid = row
+            .try_get("user_id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let name: String = row
+            .try_get("member_name")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let weight_bps: i32 = row
+            .try_get("weight_bps")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let is_admin: bool = row
+            .try_get("is_admin")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let joined_at: OffsetDateTime = row
+            .try_get("joined_at")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let left_at: Option<OffsetDateTime> = row
+            .try_get("left_at")
+            .map_err(HouseholdRepositoryError::Database)?;
 
         let weight = Weight::from_basis_points(weight_bps as u32).map_err(|_| {
             HouseholdRepositoryError::Database(sqlx::Error::Decode("invalid weight".into()))
@@ -375,9 +445,8 @@ impl BillingUnitOfWork {
 
     // Bill operations
     pub async fn save_bill(&mut self, bill: &Bill) -> Result<(), BillRepositoryError> {
-        let blame_json = serde_json::to_value(bill.blame()).map_err(|e| {
-            BillRepositoryError::Database(sqlx::Error::Decode(e.into()))
-        })?;
+        let blame_json = serde_json::to_value(bill.blame())
+            .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
 
         sqlx::query(
             r#"
@@ -439,7 +508,10 @@ impl BillingUnitOfWork {
         Ok(())
     }
 
-    pub async fn find_bill_by_id(&mut self, id: BillId) -> Result<Option<Bill>, BillRepositoryError> {
+    pub async fn find_bill_by_id(
+        &mut self,
+        id: BillId,
+    ) -> Result<Option<Bill>, BillRepositoryError> {
         let bill_row = sqlx::query(
             r#"
             SELECT id, household_id, bill_type_id.map(BillTypeId::from), name, category, period_start, period_end,
@@ -463,8 +535,13 @@ impl BillingUnitOfWork {
     }
 
     // BillType operations
-    pub async fn save_bill_type(&mut self, bill_type: &BillType) -> Result<(), BillRepositoryError> {
-        let recurrence_json = bill_type.recurrence().map(|r| serde_json::to_value(r).unwrap());
+    pub async fn save_bill_type(
+        &mut self,
+        bill_type: &BillType,
+    ) -> Result<(), BillRepositoryError> {
+        let recurrence_json = bill_type
+            .recurrence()
+            .map(|r| serde_json::to_value(r).unwrap());
         let default_items_json = serde_json::to_value(bill_type.default_items()).unwrap();
 
         sqlx::query(
@@ -499,7 +576,10 @@ impl BillingUnitOfWork {
         Ok(())
     }
 
-    pub async fn find_bill_type_by_id(&mut self, id: BillTypeId) -> Result<Option<BillType>, BillRepositoryError> {
+    pub async fn find_bill_type_by_id(
+        &mut self,
+        id: BillTypeId,
+    ) -> Result<Option<BillType>, BillRepositoryError> {
         let row = sqlx::query(
             r#"
             SELECT id, household_id, name, category, default_split_method,
@@ -521,32 +601,73 @@ impl BillingUnitOfWork {
 
     // Household operations are implemented above in the transaction-bound helpers.
 
-    async fn row_to_bill(&mut self, row: sqlx::postgres::PgRow) -> Result<Bill, BillRepositoryError> {
-                let id: Uuid = row.try_get("id").map_err(BillRepositoryError::Database)?;
-        let household_id: Uuid = row.try_get("household_id").map_err(BillRepositoryError::Database)?;
-        let bill_type_id: Option<Uuid> = row.try_get("bill_type_id").map_err(BillRepositoryError::Database)?;
+    async fn row_to_bill(
+        &mut self,
+        row: sqlx::postgres::PgRow,
+    ) -> Result<Bill, BillRepositoryError> {
+        let id: Uuid = row.try_get("id").map_err(BillRepositoryError::Database)?;
+        let household_id: Uuid = row
+            .try_get("household_id")
+            .map_err(BillRepositoryError::Database)?;
+        let bill_type_id: Option<Uuid> = row
+            .try_get("bill_type_id")
+            .map_err(BillRepositoryError::Database)?;
         let name: String = row.try_get("name").map_err(BillRepositoryError::Database)?;
-        let category_str: String = row.try_get("category").map_err(BillRepositoryError::Database)?;
-        let category = category_str.parse::<crate::modules::billing::domain::value_objects::BillCategory>()
-            .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid category".into())))?;
-        let period_start: Date = row.try_get("period_start").map_err(BillRepositoryError::Database)?;
-        let period_end: Date = row.try_get("period_end").map_err(BillRepositoryError::Database)?;
-        let total_amount_cents: i64 = row.try_get("total_amount_cents").map_err(BillRepositoryError::Database)?;
-        let status_str: String = row.try_get("status").map_err(BillRepositoryError::Database)?;
-        let status = status_str.parse::<crate::modules::billing::domain::value_objects::BillStatus>()
-            .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid status".into())))?;
-        let split_method_str: String = row.try_get("split_method").map_err(BillRepositoryError::Database)?;
-        let split_method = split_method_str.parse::<crate::modules::billing::domain::value_objects::SplitMethod>()
-            .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid split_method".into())))?;
-        let notes: Option<String> = row.try_get("notes").map_err(BillRepositoryError::Database)?;
-        let created_by: Uuid = row.try_get("created_by").map_err(BillRepositoryError::Database)?;
-        let created_at: OffsetDateTime = row.try_get("created_at").map_err(BillRepositoryError::Database)?;
-        let confirmed_at: Option<OffsetDateTime> = row.try_get("confirmed_at").map_err(BillRepositoryError::Database)?;
-        let settled_at: Option<OffsetDateTime> = row.try_get("settled_at").map_err(BillRepositoryError::Database)?;
-        let blame_json: serde_json::Value = row.try_get("blame_json").map_err(BillRepositoryError::Database)?;
+        let category_str: String = row
+            .try_get("category")
+            .map_err(BillRepositoryError::Database)?;
+        let category = category_str
+            .parse::<crate::modules::billing::domain::value_objects::BillCategory>()
+            .map_err(|_| {
+                BillRepositoryError::Database(sqlx::Error::Decode("invalid category".into()))
+            })?;
+        let period_start: Date = row
+            .try_get("period_start")
+            .map_err(BillRepositoryError::Database)?;
+        let period_end: Date = row
+            .try_get("period_end")
+            .map_err(BillRepositoryError::Database)?;
+        let total_amount_cents: i64 = row
+            .try_get("total_amount_cents")
+            .map_err(BillRepositoryError::Database)?;
+        let status_str: String = row
+            .try_get("status")
+            .map_err(BillRepositoryError::Database)?;
+        let status = status_str
+            .parse::<crate::modules::billing::domain::value_objects::BillStatus>()
+            .map_err(|_| {
+                BillRepositoryError::Database(sqlx::Error::Decode("invalid status".into()))
+            })?;
+        let split_method_str: String = row
+            .try_get("split_method")
+            .map_err(BillRepositoryError::Database)?;
+        let split_method = split_method_str
+            .parse::<crate::modules::billing::domain::value_objects::SplitMethod>()
+            .map_err(|_| {
+                BillRepositoryError::Database(sqlx::Error::Decode("invalid split_method".into()))
+            })?;
+        let notes: Option<String> = row
+            .try_get("notes")
+            .map_err(BillRepositoryError::Database)?;
+        let created_by: Uuid = row
+            .try_get("created_by")
+            .map_err(BillRepositoryError::Database)?;
+        let created_at: OffsetDateTime = row
+            .try_get("created_at")
+            .map_err(BillRepositoryError::Database)?;
+        let confirmed_at: Option<OffsetDateTime> = row
+            .try_get("confirmed_at")
+            .map_err(BillRepositoryError::Database)?;
+        let settled_at: Option<OffsetDateTime> = row
+            .try_get("settled_at")
+            .map_err(BillRepositoryError::Database)?;
+        let blame_json: serde_json::Value = row
+            .try_get("blame_json")
+            .map_err(BillRepositoryError::Database)?;
 
-        let blame: crate::modules::billing::domain::value_objects::BlameInfo = serde_json::from_value(blame_json)
-            .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
+        let blame: crate::modules::billing::domain::value_objects::BlameInfo =
+            serde_json::from_value(blame_json)
+                .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
 
         // Load items and splits
         let bill_id = crate::modules::billing::domain::value_objects::BillId::from(id);
@@ -559,7 +680,8 @@ impl BillingUnitOfWork {
             bill_type_id.map(BillTypeId::from),
             name,
             category,
-            crate::modules::household::domain::value_objects::Period::new(period_start, period_end).unwrap(),
+            crate::modules::household::domain::value_objects::Period::new(period_start, period_end)
+                .unwrap(),
             crate::modules::household::domain::value_objects::Money::from_cents(total_amount_cents),
             status,
             split_method,
@@ -575,9 +697,8 @@ impl BillingUnitOfWork {
     }
 
     async fn save_item(&mut self, item: &BillItem) -> Result<(), BillRepositoryError> {
-        let blame_json = serde_json::to_value(item.blame()).map_err(|e| {
-            BillRepositoryError::Database(sqlx::Error::Decode(e.into()))
-        })?;
+        let blame_json = serde_json::to_value(item.blame())
+            .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
 
         sqlx::query(
             r#"
@@ -613,9 +734,8 @@ impl BillingUnitOfWork {
     }
 
     async fn save_split(&mut self, split: &BillSplit) -> Result<(), BillRepositoryError> {
-        let blame_json = serde_json::to_value(split.blame()).map_err(|e| {
-            BillRepositoryError::Database(sqlx::Error::Decode(e.into()))
-        })?;
+        let blame_json = serde_json::to_value(split.blame())
+            .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
 
         sqlx::query(
             r#"
@@ -642,7 +762,10 @@ impl BillingUnitOfWork {
         Ok(())
     }
 
-    async fn save_item_split(&mut self, item_split: &BillItemSplit) -> Result<(), BillRepositoryError> {
+    async fn save_item_split(
+        &mut self,
+        item_split: &BillItemSplit,
+    ) -> Result<(), BillRepositoryError> {
         sqlx::query(
             r#"
             INSERT INTO bill_item_splits (id, bill_item_id, member_id, weight_bps, amount_calculated_cents, is_custom)
@@ -666,7 +789,10 @@ impl BillingUnitOfWork {
         Ok(())
     }
 
-    async fn find_items_by_bill(&mut self, bill_id: crate::modules::billing::domain::value_objects::BillId) -> Result<Vec<BillItem>, BillRepositoryError> {
+    async fn find_items_by_bill(
+        &mut self,
+        bill_id: crate::modules::billing::domain::value_objects::BillId,
+    ) -> Result<Vec<BillItem>, BillRepositoryError> {
         let rows = sqlx::query(
             r#"
             SELECT id, bill_id.into(), description, quantity, unit_price_cents, total_price_cents,
@@ -688,7 +814,10 @@ impl BillingUnitOfWork {
         Ok(items)
     }
 
-    async fn find_splits_by_bill(&mut self, bill_id: crate::modules::billing::domain::value_objects::BillId) -> Result<Vec<BillSplit>, BillRepositoryError> {
+    async fn find_splits_by_bill(
+        &mut self,
+        bill_id: crate::modules::billing::domain::value_objects::BillId,
+    ) -> Result<Vec<BillSplit>, BillRepositoryError> {
         let rows = sqlx::query(
             r#"
             SELECT id, bill_id.into(), member_id, weight_bps, amount_calculated_cents, is_custom, blame_json
@@ -706,27 +835,56 @@ impl BillingUnitOfWork {
             .collect::<Result<Vec<_>, _>>()
     }
 
-    async fn row_to_item(&mut self, row: sqlx::postgres::PgRow) -> Result<BillItem, BillRepositoryError> {
-        
+    async fn row_to_item(
+        &mut self,
+        row: sqlx::postgres::PgRow,
+    ) -> Result<BillItem, BillRepositoryError> {
         let id: Uuid = row.try_get("id").map_err(BillRepositoryError::Database)?;
-        let bill_id: Uuid = row.try_get("bill_id").map_err(BillRepositoryError::Database)?;
-        let description: String = row.try_get("description").map_err(BillRepositoryError::Database)?;
-        let quantity: rust_decimal::Decimal = row.try_get("quantity").map_err(BillRepositoryError::Database)?;
-        let unit_price_cents: i64 = row.try_get("unit_price_cents").map_err(BillRepositoryError::Database)?;
-        let total_price_cents: i64 = row.try_get("total_price_cents").map_err(BillRepositoryError::Database)?;
-        let category_str: Option<String> = row.try_get("category").map_err(BillRepositoryError::Database)?;
-        let split_method_str: String = row.try_get("split_method").map_err(BillRepositoryError::Database)?;
-        let metadata: serde_json::Value = row.try_get("metadata").map_err(BillRepositoryError::Database)?;
-        let blame_json: serde_json::Value = row.try_get("blame_json").map_err(BillRepositoryError::Database)?;
+        let bill_id: Uuid = row
+            .try_get("bill_id")
+            .map_err(BillRepositoryError::Database)?;
+        let description: String = row
+            .try_get("description")
+            .map_err(BillRepositoryError::Database)?;
+        let quantity: rust_decimal::Decimal = row
+            .try_get("quantity")
+            .map_err(BillRepositoryError::Database)?;
+        let unit_price_cents: i64 = row
+            .try_get("unit_price_cents")
+            .map_err(BillRepositoryError::Database)?;
+        let total_price_cents: i64 = row
+            .try_get("total_price_cents")
+            .map_err(BillRepositoryError::Database)?;
+        let category_str: Option<String> = row
+            .try_get("category")
+            .map_err(BillRepositoryError::Database)?;
+        let split_method_str: String = row
+            .try_get("split_method")
+            .map_err(BillRepositoryError::Database)?;
+        let metadata: serde_json::Value = row
+            .try_get("metadata")
+            .map_err(BillRepositoryError::Database)?;
+        let blame_json: serde_json::Value = row
+            .try_get("blame_json")
+            .map_err(BillRepositoryError::Database)?;
 
-        let category = category_str.and_then(|c| c.parse::<crate::modules::billing::domain::value_objects::ItemCategory>().ok());
-        let split_method = split_method_str.parse::<crate::modules::billing::domain::value_objects::SplitMethod>()
-            .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid split_method".into())))?;
-        let blame: crate::modules::billing::domain::value_objects::BlameInfo = serde_json::from_value(blame_json)
-            .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
+        let category = category_str.and_then(|c| {
+            c.parse::<crate::modules::billing::domain::value_objects::ItemCategory>()
+                .ok()
+        });
+        let split_method = split_method_str
+            .parse::<crate::modules::billing::domain::value_objects::SplitMethod>()
+            .map_err(|_| {
+                BillRepositoryError::Database(sqlx::Error::Decode("invalid split_method".into()))
+            })?;
+        let blame: crate::modules::billing::domain::value_objects::BlameInfo =
+            serde_json::from_value(blame_json)
+                .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
 
         // Load item splits
-        let item_splits = self.find_item_splits_by_item_sync(BillItemId::from(id)).await?;
+        let item_splits = self
+            .find_item_splits_by_item_sync(BillItemId::from(id))
+            .await?;
 
         Ok(BillItem::reconstruct(
             BillItemId::from(id),
@@ -744,32 +902,51 @@ impl BillingUnitOfWork {
     }
 
     fn row_to_split(&self, row: sqlx::postgres::PgRow) -> Result<BillSplit, BillRepositoryError> {
-        
         let id: Uuid = row.try_get("id").map_err(BillRepositoryError::Database)?;
-        let bill_id: Uuid = row.try_get("bill_id").map_err(BillRepositoryError::Database)?;
-        let member_id: Uuid = row.try_get("member_id").map_err(BillRepositoryError::Database)?;
-        let weight_bps: i32 = row.try_get("weight_bps").map_err(BillRepositoryError::Database)?;
-        let amount_calculated_cents: i64 = row.try_get("amount_calculated_cents").map_err(BillRepositoryError::Database)?;
-        let is_custom: bool = row.try_get("is_custom").map_err(BillRepositoryError::Database)?;
-        let blame_json: serde_json::Value = row.try_get("blame_json").map_err(BillRepositoryError::Database)?;
+        let bill_id: Uuid = row
+            .try_get("bill_id")
+            .map_err(BillRepositoryError::Database)?;
+        let member_id: Uuid = row
+            .try_get("member_id")
+            .map_err(BillRepositoryError::Database)?;
+        let weight_bps: i32 = row
+            .try_get("weight_bps")
+            .map_err(BillRepositoryError::Database)?;
+        let amount_calculated_cents: i64 = row
+            .try_get("amount_calculated_cents")
+            .map_err(BillRepositoryError::Database)?;
+        let is_custom: bool = row
+            .try_get("is_custom")
+            .map_err(BillRepositoryError::Database)?;
+        let blame_json: serde_json::Value = row
+            .try_get("blame_json")
+            .map_err(BillRepositoryError::Database)?;
 
-        let weight = crate::modules::household::domain::value_objects::Weight::from_basis_points(weight_bps as u32)
-            .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid weight".into())))?;
-        let blame: crate::modules::billing::domain::value_objects::BlameInfo = serde_json::from_value(blame_json)
-            .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
+        let weight = crate::modules::household::domain::value_objects::Weight::from_basis_points(
+            weight_bps as u32,
+        )
+        .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid weight".into())))?;
+        let blame: crate::modules::billing::domain::value_objects::BlameInfo =
+            serde_json::from_value(blame_json)
+                .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
 
         Ok(BillSplit::reconstruct(
             BillSplitId::from(id),
             BillId::from(bill_id),
             MemberId::from(member_id),
             weight,
-            crate::modules::household::domain::value_objects::Money::from_cents(amount_calculated_cents),
+            crate::modules::household::domain::value_objects::Money::from_cents(
+                amount_calculated_cents,
+            ),
             is_custom,
             blame,
         ))
     }
 
-    async fn find_item_splits_by_item_sync(&mut self, item_id: BillItemId) -> Result<Vec<BillItemSplit>, BillRepositoryError> {
+    async fn find_item_splits_by_item_sync(
+        &mut self,
+        item_id: BillItemId,
+    ) -> Result<Vec<BillItemSplit>, BillRepositoryError> {
         let rows = sqlx::query(
             r#"
             SELECT id, bill_item_id, member_id, weight_bps, amount_calculated_cents, is_custom
@@ -784,50 +961,93 @@ impl BillingUnitOfWork {
 
         rows.into_iter()
             .map(|row| {
-                                let id: Uuid = row.try_get("id").map_err(BillRepositoryError::Database)?;
-                let bill_item_id: Uuid = row.try_get("bill_item_id").map_err(BillRepositoryError::Database)?;
-                let member_id: Uuid = row.try_get("member_id").map_err(BillRepositoryError::Database)?;
-                let weight_bps: i32 = row.try_get("weight_bps").map_err(BillRepositoryError::Database)?;
-                let amount_calculated_cents: i64 = row.try_get("amount_calculated_cents").map_err(BillRepositoryError::Database)?;
-                let is_custom: bool = row.try_get("is_custom").map_err(BillRepositoryError::Database)?;
+                let id: Uuid = row.try_get("id").map_err(BillRepositoryError::Database)?;
+                let bill_item_id: Uuid = row
+                    .try_get("bill_item_id")
+                    .map_err(BillRepositoryError::Database)?;
+                let member_id: Uuid = row
+                    .try_get("member_id")
+                    .map_err(BillRepositoryError::Database)?;
+                let weight_bps: i32 = row
+                    .try_get("weight_bps")
+                    .map_err(BillRepositoryError::Database)?;
+                let amount_calculated_cents: i64 = row
+                    .try_get("amount_calculated_cents")
+                    .map_err(BillRepositoryError::Database)?;
+                let is_custom: bool = row
+                    .try_get("is_custom")
+                    .map_err(BillRepositoryError::Database)?;
 
-                let weight = crate::modules::household::domain::value_objects::Weight::from_basis_points(weight_bps as u32)
-                    .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid weight".into())))?;
+                let weight =
+                    crate::modules::household::domain::value_objects::Weight::from_basis_points(
+                        weight_bps as u32,
+                    )
+                    .map_err(|_| {
+                        BillRepositoryError::Database(sqlx::Error::Decode("invalid weight".into()))
+                    })?;
 
                 Ok(BillItemSplit::reconstruct(
                     BillItemSplitId::from(id),
                     BillItemId::from(bill_item_id),
                     MemberId::from(member_id),
                     weight,
-                    crate::modules::household::domain::value_objects::Money::from_cents(amount_calculated_cents),
+                    crate::modules::household::domain::value_objects::Money::from_cents(
+                        amount_calculated_cents,
+                    ),
                     is_custom,
                 ))
             })
             .collect::<Result<Vec<_>, _>>()
     }
 
-    fn row_to_bill_type(&self, row: sqlx::postgres::PgRow) -> Result<BillType, BillRepositoryError> {
-        use Uuid;
+    fn row_to_bill_type(
+        &self,
+        row: sqlx::postgres::PgRow,
+    ) -> Result<BillType, BillRepositoryError> {
         use crate::modules::household::domain::value_objects::HouseholdId;
-        
+        use Uuid;
+
         let id: Uuid = row.try_get("id").map_err(BillRepositoryError::Database)?;
-        let household_id: Uuid = row.try_get("household_id").map_err(BillRepositoryError::Database)?;
+        let household_id: Uuid = row
+            .try_get("household_id")
+            .map_err(BillRepositoryError::Database)?;
         let name: String = row.try_get("name").map_err(BillRepositoryError::Database)?;
-        let category_str: String = row.try_get("category").map_err(BillRepositoryError::Database)?;
-        let category = category_str.parse::<crate::modules::billing::domain::value_objects::BillCategory>()
-            .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid category".into())))?;
-        let default_split_method_str: String = row.try_get("default_split_method").map_err(BillRepositoryError::Database)?;
-        let default_split_method = default_split_method_str.parse::<crate::modules::billing::domain::value_objects::SplitMethod>()
-            .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid split_method".into())))?;
-        let recurrence_json: Option<serde_json::Value> = row.try_get("recurrence_json").map_err(BillRepositoryError::Database)?;
-        let default_items_json: serde_json::Value = row.try_get("default_items_json").map_err(BillRepositoryError::Database)?;
-        let is_active: bool = row.try_get("is_active").map_err(BillRepositoryError::Database)?;
-        let created_at: OffsetDateTime = row.try_get("created_at").map_err(BillRepositoryError::Database)?;
-        let updated_at: OffsetDateTime = row.try_get("updated_at").map_err(BillRepositoryError::Database)?;
+        let category_str: String = row
+            .try_get("category")
+            .map_err(BillRepositoryError::Database)?;
+        let category = category_str
+            .parse::<crate::modules::billing::domain::value_objects::BillCategory>()
+            .map_err(|_| {
+                BillRepositoryError::Database(sqlx::Error::Decode("invalid category".into()))
+            })?;
+        let default_split_method_str: String = row
+            .try_get("default_split_method")
+            .map_err(BillRepositoryError::Database)?;
+        let default_split_method = default_split_method_str
+            .parse::<crate::modules::billing::domain::value_objects::SplitMethod>()
+            .map_err(|_| {
+                BillRepositoryError::Database(sqlx::Error::Decode("invalid split_method".into()))
+            })?;
+        let recurrence_json: Option<serde_json::Value> = row
+            .try_get("recurrence_json")
+            .map_err(BillRepositoryError::Database)?;
+        let default_items_json: serde_json::Value = row
+            .try_get("default_items_json")
+            .map_err(BillRepositoryError::Database)?;
+        let is_active: bool = row
+            .try_get("is_active")
+            .map_err(BillRepositoryError::Database)?;
+        let created_at: OffsetDateTime = row
+            .try_get("created_at")
+            .map_err(BillRepositoryError::Database)?;
+        let updated_at: OffsetDateTime = row
+            .try_get("updated_at")
+            .map_err(BillRepositoryError::Database)?;
 
         let recurrence = recurrence_json.and_then(|v| serde_json::from_value(v).ok());
-        let default_items: Vec<crate::modules::billing::domain::aggregates::BillTypeItem> = serde_json::from_value(default_items_json)
-            .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
+        let default_items: Vec<crate::modules::billing::domain::aggregates::BillTypeItem> =
+            serde_json::from_value(default_items_json)
+                .map_err(|e| BillRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
 
         Ok(BillType::reconstruct(
             BillTypeId::from(id),
@@ -869,7 +1089,7 @@ impl crate::modules::billing::application::ports::UnitOfWork for BillingUnitOfWo
     async fn rollback(self) -> Result<(), sqlx::Error> {
         self.rollback().await
     }
-    
+
     fn transaction(&mut self) -> Option<&mut Transaction<'static, sqlx::Postgres>> {
         self.transaction()
     }
@@ -883,27 +1103,45 @@ impl crate::modules::billing::domain::repositories::BillRepository for BillingUn
         this.save_bill(bill).await
     }
 
-    async fn find_by_id(&self, id: crate::modules::billing::domain::value_objects::BillId) -> Result<Option<Bill>, BillRepositoryError> {
+    async fn find_by_id(
+        &self,
+        id: crate::modules::billing::domain::value_objects::BillId,
+    ) -> Result<Option<Bill>, BillRepositoryError> {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         this.find_bill_by_id(id).await
     }
 
-    async fn find_by_id_with_relations(&self, id: crate::modules::billing::domain::value_objects::BillId) -> Result<Option<crate::modules::billing::domain::repositories::BillWithRelations>, BillRepositoryError> {
-        let bill = <Self as crate::modules::billing::domain::repositories::BillRepository>::find_by_id(self, id).await?;
+    async fn find_by_id_with_relations(
+        &self,
+        id: crate::modules::billing::domain::value_objects::BillId,
+    ) -> Result<
+        Option<crate::modules::billing::domain::repositories::BillWithRelations>,
+        BillRepositoryError,
+    > {
+        let bill =
+            <Self as crate::modules::billing::domain::repositories::BillRepository>::find_by_id(
+                self, id,
+            )
+            .await?;
         if bill.is_none() {
             return Ok(None);
         }
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         let items = this.find_items_by_bill(id).await?;
         let splits = this.find_splits_by_bill(id).await?;
-        Ok(Some(crate::modules::billing::domain::repositories::BillWithRelations {
-            bill: bill.unwrap(),
-            items,
-            splits,
-        }))
+        Ok(Some(
+            crate::modules::billing::domain::repositories::BillWithRelations {
+                bill: bill.unwrap(),
+                items,
+                splits,
+            },
+        ))
     }
 
-    async fn list(&self, filter: crate::modules::billing::domain::repositories::BillFilter) -> Result<Vec<Bill>, BillRepositoryError> {
+    async fn list(
+        &self,
+        filter: crate::modules::billing::domain::repositories::BillFilter,
+    ) -> Result<Vec<Bill>, BillRepositoryError> {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         let rows = sqlx::query(
             r#"
@@ -929,14 +1167,28 @@ impl crate::modules::billing::domain::repositories::BillRepository for BillingUn
         Ok(bills)
     }
 
-    async fn get_monthly_balances(&self, household_id: crate::modules::household::domain::value_objects::HouseholdId, month: time::Date) -> Result<Vec<crate::modules::billing::domain::repositories::UserBalanceDto>, BillRepositoryError> {
+    async fn get_monthly_balances(
+        &self,
+        household_id: crate::modules::household::domain::value_objects::HouseholdId,
+        month: time::Date,
+    ) -> Result<
+        Vec<crate::modules::billing::domain::repositories::UserBalanceDto>,
+        BillRepositoryError,
+    > {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         let uuid: Uuid = household_id.into();
-        let start_of_month = time::Date::from_calendar_date(month.year(), month.month(), 1).unwrap();
+        let start_of_month =
+            time::Date::from_calendar_date(month.year(), month.month(), 1).unwrap();
         let end_of_month = if month.month() == time::Month::December {
-            time::Date::from_calendar_date(month.year() + 1, time::Month::January, 1).unwrap().previous_day().unwrap()
+            time::Date::from_calendar_date(month.year() + 1, time::Month::January, 1)
+                .unwrap()
+                .previous_day()
+                .unwrap()
         } else {
-            time::Date::from_calendar_date(month.year(), month.month().next(), 1).unwrap().previous_day().unwrap()
+            time::Date::from_calendar_date(month.year(), month.month().next(), 1)
+                .unwrap()
+                .previous_day()
+                .unwrap()
         };
 
         let rows = sqlx::query(
@@ -965,25 +1217,51 @@ impl crate::modules::billing::domain::repositories::BillRepository for BillingUn
 
         rows.into_iter()
             .map(|row| {
-                let user_id: Uuid = row.try_get("user_id").map_err(BillRepositoryError::Database)?;
-                let member_id: Uuid = row.try_get("member_id").map_err(BillRepositoryError::Database)?;
+                let user_id: Uuid = row
+                    .try_get("user_id")
+                    .map_err(BillRepositoryError::Database)?;
+                let member_id: Uuid = row
+                    .try_get("member_id")
+                    .map_err(BillRepositoryError::Database)?;
                 let name: String = row.try_get("name").map_err(BillRepositoryError::Database)?;
-                let total_owed_cents: i64 = row.try_get("total_owed_cents").map_err(BillRepositoryError::Database)?;
-                let total_paid_cents: i64 = row.try_get("total_paid_cents").map_err(BillRepositoryError::Database)?;
+                let total_owed_cents: i64 = row
+                    .try_get("total_owed_cents")
+                    .map_err(BillRepositoryError::Database)?;
+                let total_paid_cents: i64 = row
+                    .try_get("total_paid_cents")
+                    .map_err(BillRepositoryError::Database)?;
 
-                Ok(crate::modules::billing::domain::repositories::UserBalanceDto {
-                    user_id: user_id.into(),
-                    member_id: member_id.into(),
-                    name,
-                    total_owed: crate::modules::household::domain::value_objects::Money::from_cents(total_owed_cents),
-                    total_paid: crate::modules::household::domain::value_objects::Money::from_cents(total_paid_cents),
-                    balance: crate::modules::household::domain::value_objects::Money::from_cents(total_owed_cents - total_paid_cents),
-                })
+                Ok(
+                    crate::modules::billing::domain::repositories::UserBalanceDto {
+                        user_id: user_id.into(),
+                        member_id: member_id.into(),
+                        name,
+                        total_owed:
+                            crate::modules::household::domain::value_objects::Money::from_cents(
+                                total_owed_cents,
+                            ),
+                        total_paid:
+                            crate::modules::household::domain::value_objects::Money::from_cents(
+                                total_paid_cents,
+                            ),
+                        balance:
+                            crate::modules::household::domain::value_objects::Money::from_cents(
+                                total_owed_cents - total_paid_cents,
+                            ),
+                    },
+                )
             })
             .collect::<Result<Vec<_>, _>>()
     }
 
-    async fn get_spending_by_category(&self, household_id: crate::modules::household::domain::value_objects::HouseholdId, period: crate::modules::household::domain::value_objects::Period) -> Result<Vec<crate::modules::billing::domain::repositories::CategorySpendingDto>, BillRepositoryError> {
+    async fn get_spending_by_category(
+        &self,
+        household_id: crate::modules::household::domain::value_objects::HouseholdId,
+        period: crate::modules::household::domain::value_objects::Period,
+    ) -> Result<
+        Vec<crate::modules::billing::domain::repositories::CategorySpendingDto>,
+        BillRepositoryError,
+    > {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         let uuid: Uuid = household_id.into();
 
@@ -1010,22 +1288,41 @@ impl crate::modules::billing::domain::repositories::BillRepository for BillingUn
 
         rows.into_iter()
             .map(|row| {
-                let category_str: String = row.try_get("category").map_err(BillRepositoryError::Database)?;
-                let category = category_str.parse::<crate::modules::billing::domain::value_objects::BillCategory>()
-                    .map_err(|_| BillRepositoryError::Database(sqlx::Error::Decode("invalid category".into())))?;
-                let total_amount_cents: i64 = row.try_get("total_amount_cents").map_err(BillRepositoryError::Database)?;
-                let bill_count: i64 = row.try_get("bill_count").map_err(BillRepositoryError::Database)?;
+                let category_str: String = row
+                    .try_get("category")
+                    .map_err(BillRepositoryError::Database)?;
+                let category = category_str
+                    .parse::<crate::modules::billing::domain::value_objects::BillCategory>()
+                    .map_err(|_| {
+                        BillRepositoryError::Database(sqlx::Error::Decode(
+                            "invalid category".into(),
+                        ))
+                    })?;
+                let total_amount_cents: i64 = row
+                    .try_get("total_amount_cents")
+                    .map_err(BillRepositoryError::Database)?;
+                let bill_count: i64 = row
+                    .try_get("bill_count")
+                    .map_err(BillRepositoryError::Database)?;
 
-                Ok(crate::modules::billing::domain::repositories::CategorySpendingDto {
-                    category,
-                    total_amount: crate::modules::household::domain::value_objects::Money::from_cents(total_amount_cents),
-                    bill_count: bill_count as u32,
-                })
+                Ok(
+                    crate::modules::billing::domain::repositories::CategorySpendingDto {
+                        category,
+                        total_amount:
+                            crate::modules::household::domain::value_objects::Money::from_cents(
+                                total_amount_cents,
+                            ),
+                        bill_count: bill_count as u32,
+                    },
+                )
             })
             .collect::<Result<Vec<_>, _>>()
     }
 
-    async fn find_by_bill_type(&self, bill_type_id: crate::modules::billing::domain::value_objects::BillTypeId) -> Result<Vec<Bill>, BillRepositoryError> {
+    async fn find_by_bill_type(
+        &self,
+        bill_type_id: crate::modules::billing::domain::value_objects::BillTypeId,
+    ) -> Result<Vec<Bill>, BillRepositoryError> {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         let rows = sqlx::query(
             r#"
@@ -1058,12 +1355,18 @@ impl crate::modules::billing::domain::repositories::BillTypeRepository for Billi
         this.save_bill_type(bill_type).await
     }
 
-    async fn find_by_id(&self, id: crate::modules::billing::domain::value_objects::BillTypeId) -> Result<Option<BillType>, BillRepositoryError> {
+    async fn find_by_id(
+        &self,
+        id: crate::modules::billing::domain::value_objects::BillTypeId,
+    ) -> Result<Option<BillType>, BillRepositoryError> {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         this.find_bill_type_by_id(id).await
     }
 
-    async fn list_active(&self, household_id: crate::modules::household::domain::value_objects::HouseholdId) -> Result<Vec<BillType>, BillRepositoryError> {
+    async fn list_active(
+        &self,
+        household_id: crate::modules::household::domain::value_objects::HouseholdId,
+    ) -> Result<Vec<BillType>, BillRepositoryError> {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         let uuid: Uuid = household_id.into();
         let rows = sqlx::query(
@@ -1085,7 +1388,11 @@ impl crate::modules::billing::domain::repositories::BillTypeRepository for Billi
             .collect::<Result<Vec<_>, _>>()
     }
 
-    async fn find_by_category(&self, household_id: crate::modules::household::domain::value_objects::HouseholdId, category: crate::modules::billing::domain::value_objects::BillCategory) -> Result<Vec<BillType>, BillRepositoryError> {
+    async fn find_by_category(
+        &self,
+        household_id: crate::modules::household::domain::value_objects::HouseholdId,
+        category: crate::modules::billing::domain::value_objects::BillCategory,
+    ) -> Result<Vec<BillType>, BillRepositoryError> {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         let uuid: Uuid = household_id.into();
         let rows = sqlx::query(
@@ -1147,10 +1454,7 @@ impl crate::modules::household::domain::repositories::MemberRepository for Billi
         this.save_member(member).await
     }
 
-    async fn find_by_id(
-        &self,
-        id: &MemberId,
-    ) -> Result<Option<Member>, HouseholdRepositoryError> {
+    async fn find_by_id(&self, id: &MemberId) -> Result<Option<Member>, HouseholdRepositoryError> {
         let this = unsafe { &mut *(self as *const Self as *mut Self) };
         this.find_member_by_id(id).await
     }

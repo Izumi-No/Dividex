@@ -1,5 +1,5 @@
 use crate::modules::billing::domain::aggregates::Bill;
-use crate::modules::billing::domain::entities::{BillItem, BillSplit, BillItemSplit};
+use crate::modules::billing::domain::entities::{BillItem, BillItemSplit, BillSplit};
 use crate::modules::billing::domain::value_objects::{BlameInfo, InsertionSource};
 use crate::modules::household::domain::value_objects::Money;
 use serde::{Deserialize, Serialize};
@@ -196,4 +196,3 @@ pub struct CategorySpendingDto {
     pub total_amount: MoneyView,
     pub bill_count: u32,
 }
-

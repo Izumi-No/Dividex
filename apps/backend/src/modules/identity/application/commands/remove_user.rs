@@ -8,7 +8,10 @@ pub struct RemoveUser {
 }
 
 impl RemoveUser {
-    pub fn try_from_input(input: RemoveInput, active_admins: usize) -> Result<Self, crate::modules::identity::domain::errors::IdentityError> {
+    pub fn try_from_input(
+        input: RemoveInput,
+        active_admins: usize,
+    ) -> Result<Self, crate::modules::identity::domain::errors::IdentityError> {
         let user_id = input.user_id.parse()?;
 
         Ok(Self {

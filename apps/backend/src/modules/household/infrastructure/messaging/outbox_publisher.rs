@@ -1,5 +1,6 @@
 use crate::modules::household::application::ports::{
-    EventPublishError, EventPublisher, TransactionalEventPublisher as TransactionalEventPublisherPort,
+    EventPublishError, EventPublisher,
+    TransactionalEventPublisher as TransactionalEventPublisherPort,
 };
 use crate::modules::household::domain::events::DomainEvent;
 use async_trait::async_trait;
@@ -22,8 +23,9 @@ impl TransactionalEventPublisher {
         events: Vec<DomainEvent>,
     ) -> Result<(), EventPublishError> {
         for event in events {
-            let (aggregate_type, aggregate_id, event_type, payload) = self.event_to_outbox(&event)?;
-            
+            let (aggregate_type, aggregate_id, event_type, payload) =
+                self.event_to_outbox(&event)?;
+
             sqlx::query(
                 r#"
                 INSERT INTO outbox (aggregate_type, aggregate_id, event_type, payload, module)
@@ -42,10 +44,18 @@ impl TransactionalEventPublisher {
         Ok(())
     }
 
-    fn event_to_outbox(&self, event: &DomainEvent) -> Result<(String, String, String, serde_json::Value), EventPublishError> {
+    fn event_to_outbox(
+        &self,
+        event: &DomainEvent,
+    ) -> Result<(String, String, String, serde_json::Value), EventPublishError> {
         use crate::modules::household::domain::events::DomainEvent;
         match event {
-            DomainEvent::HouseholdCreated { household_id, name, created_by, occurred_at } => Ok((
+            DomainEvent::HouseholdCreated {
+                household_id,
+                name,
+                created_by,
+                occurred_at,
+            } => Ok((
                 "household".to_string(),
                 household_id.to_string(),
                 "household.created".to_string(),
@@ -56,7 +66,13 @@ impl TransactionalEventPublisher {
                     "occurred_at": occurred_at.to_string(),
                 }),
             )),
-            DomainEvent::MemberAdded { household_id, member_id, user_id, added_by, occurred_at } => Ok((
+            DomainEvent::MemberAdded {
+                household_id,
+                member_id,
+                user_id,
+                added_by,
+                occurred_at,
+            } => Ok((
                 "member".to_string(),
                 member_id.to_string(),
                 "member.added".to_string(),
@@ -68,7 +84,13 @@ impl TransactionalEventPublisher {
                     "occurred_at": occurred_at.to_string(),
                 }),
             )),
-            DomainEvent::MemberRemoved { household_id, member_id, user_id, removed_by, occurred_at } => Ok((
+            DomainEvent::MemberRemoved {
+                household_id,
+                member_id,
+                user_id,
+                removed_by,
+                occurred_at,
+            } => Ok((
                 "member".to_string(),
                 member_id.to_string(),
                 "member.removed".to_string(),
@@ -80,7 +102,15 @@ impl TransactionalEventPublisher {
                     "occurred_at": occurred_at.to_string(),
                 }),
             )),
-            DomainEvent::MemberWeightUpdated { household_id, member_id, user_id, old_weight, new_weight, updated_by, occurred_at } => Ok((
+            DomainEvent::MemberWeightUpdated {
+                household_id,
+                member_id,
+                user_id,
+                old_weight,
+                new_weight,
+                updated_by,
+                occurred_at,
+            } => Ok((
                 "member".to_string(),
                 member_id.to_string(),
                 "member.weight_updated".to_string(),
@@ -144,9 +174,16 @@ impl OutboxEventPublisher {
 impl EventPublisher for OutboxEventPublisher {
     async fn publish(&self, events: Vec<DomainEvent>) -> Result<(), EventPublishError> {
         // For non-transactional use, we create a new transaction
-        let mut tx = self.inner.pool.begin().await.map_err(|e| EventPublishError::Publish(e.to_string()))?;
+        let mut tx = self
+            .inner
+            .pool
+            .begin()
+            .await
+            .map_err(|e| EventPublishError::Publish(e.to_string()))?;
         self.inner.publish_to_outbox(&mut tx, events).await?;
-        tx.commit().await.map_err(|e| EventPublishError::Publish(e.to_string()))?;
+        tx.commit()
+            .await
+            .map_err(|e| EventPublishError::Publish(e.to_string()))?;
         Ok(())
     }
 }

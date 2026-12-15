@@ -1,8 +1,7 @@
 //! Unit tests for the household application handler using mocked ports.
 
 use backend::modules::household::application::commands::{
-    AddMemberCommand, CreateHouseholdCommand, RemoveMemberCommand,
-    UpdateHouseholdNameCommand,
+    AddMemberCommand, CreateHouseholdCommand, RemoveMemberCommand, UpdateHouseholdNameCommand,
 };
 use backend::modules::household::application::errors::ApplicationError;
 use backend::modules::household::application::handlers::HouseholdHandler;
@@ -78,27 +77,28 @@ async fn create_household_persists_and_publishes_created_event() {
     household_repo
         .expect_save()
         .times(1)
-        .withf(|household| {
-            household.name() == "Home" && household.active_members().len() == 1
-        })
+        .withf(|household| household.name() == "Home" && household.active_members().len() == 1)
         .returning(|_| Ok(()));
 
     publisher
         .expect_publish()
         .times(1)
-        .withf(|events| {
-            matches!(
-                events.as_slice(),
-                [DomainEvent::HouseholdCreated { .. }]
-            )
-        })
+        .withf(|events| matches!(events.as_slice(), [DomainEvent::HouseholdCreated { .. }]))
         .returning(|_| Ok(()));
 
-    let handler = HouseholdHandler::new(household_repo, member_repo, publisher, MockTransactionalEventPub::new());
+    let handler = HouseholdHandler::new(
+        household_repo,
+        member_repo,
+        publisher,
+        MockTransactionalEventPub::new(),
+    );
     let cmd = CreateHouseholdCommand::try_from_input("  Home  ".to_string(), owner_id())
         .expect("valid command");
 
-    let view = handler.create_household(cmd).await.expect("household created");
+    let view = handler
+        .create_household(cmd)
+        .await
+        .expect("household created");
 
     assert_eq!(view.name, "Home");
     assert_eq!(view.created_by, Uuid::from_u128(1));
@@ -113,7 +113,12 @@ async fn get_household_returns_not_found_when_repository_is_empty() {
         .times(1)
         .returning(|_| Ok(None));
 
-    let handler = HouseholdHandler::new(household_repo, MockMemberRepo::new(), MockEventPub::new(), MockTransactionalEventPub::new());
+    let handler = HouseholdHandler::new(
+        household_repo,
+        MockMemberRepo::new(),
+        MockEventPub::new(),
+        MockTransactionalEventPub::new(),
+    );
 
     let error = handler
         .get_household(HouseholdId::default())
@@ -169,7 +174,12 @@ async fn add_member_updates_aggregate_and_returns_member_view() {
         .withf(|events| matches!(events.as_slice(), [DomainEvent::MemberAdded { .. }]))
         .returning(|_| Ok(()));
 
-    let handler = HouseholdHandler::new(household_repo, member_repo, publisher, MockTransactionalEventPub::new());
+    let handler = HouseholdHandler::new(
+        household_repo,
+        member_repo,
+        publisher,
+        MockTransactionalEventPub::new(),
+    );
     let cmd = AddMemberCommand::try_from_input(
         household_id,
         partner_id,
@@ -212,7 +222,12 @@ async fn update_household_name_persists_trimmed_name() {
         .withf(|events| events.is_empty())
         .returning(|_| Ok(()));
 
-    let handler = HouseholdHandler::new(household_repo, MockMemberRepo::new(), publisher, MockTransactionalEventPub::new());
+    let handler = HouseholdHandler::new(
+        household_repo,
+        MockMemberRepo::new(),
+        publisher,
+        MockTransactionalEventPub::new(),
+    );
     let cmd = UpdateHouseholdNameCommand::try_from_input(household_id, " New Home ".to_string())
         .expect("valid command");
 
@@ -237,7 +252,12 @@ async fn removing_the_last_admin_is_rejected_before_saving() {
         .returning(move |_| Ok(Some(household.clone())));
     household_repo.expect_save().times(0);
 
-    let handler = HouseholdHandler::new(household_repo, MockMemberRepo::new(), MockEventPub::new(), MockTransactionalEventPub::new());
+    let handler = HouseholdHandler::new(
+        household_repo,
+        MockMemberRepo::new(),
+        MockEventPub::new(),
+        MockTransactionalEventPub::new(),
+    );
     let cmd = RemoveMemberCommand::try_from_input(household_id, owner_member_id, owner_id())
         .expect("valid command");
 

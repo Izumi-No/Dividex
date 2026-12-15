@@ -4,13 +4,13 @@
 
 #[cfg(feature = "observability")]
 use {
+    crate::observability::metrics::record_http_request,
     axum::{
         extract::{MatchedPath, Request},
         middleware::Next,
         response::Response,
     },
     std::time::Instant,
-    crate::observability::metrics::record_http_request,
 };
 
 #[cfg(feature = "observability")]
@@ -34,6 +34,9 @@ pub async fn metrics_middleware(request: Request, next: Next) -> Response {
 }
 
 #[cfg(not(feature = "observability"))]
-pub async fn metrics_middleware(request: axum::http::Request<axum::body::Body>, next: axum::middleware::Next) -> axum::response::Response {
+pub async fn metrics_middleware(
+    request: axum::http::Request<axum::body::Body>,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
     next.run(request).await
 }

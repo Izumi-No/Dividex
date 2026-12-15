@@ -2,8 +2,7 @@ use crate::modules::identity::application::ports::user_repository::{
     SessionRepository, UserRepository, UserRepositoryError,
 };
 use crate::modules::identity::domain::{
-    Email, PasswordHash, RefreshSession, RefreshTokenHash, Role, SessionId, User,
-    UserId,
+    Email, PasswordHash, RefreshSession, RefreshTokenHash, Role, SessionId, User, UserId,
 };
 use async_trait::async_trait;
 use sqlx::{PgPool, Row, types::uuid::Uuid};
@@ -120,12 +119,10 @@ impl UserRepository for SqlxUserRepository {
     }
 
     async fn count_active_admins(&self) -> Result<usize, UserRepositoryError> {
-        let count: i64 = sqlx::query_scalar(
-            r#"SELECT COUNT(*) FROM users WHERE role = 'admin'"#,
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(UserRepositoryError::Database)?;
+        let count: i64 = sqlx::query_scalar(r#"SELECT COUNT(*) FROM users WHERE role = 'admin'"#)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(UserRepositoryError::Database)?;
 
         Ok(count as usize)
     }
@@ -134,7 +131,9 @@ impl UserRepository for SqlxUserRepository {
 impl SqlxUserRepository {
     fn row_to_user(&self, row: sqlx::postgres::PgRow) -> Result<User, UserRepositoryError> {
         let id: Uuid = row.try_get("id").map_err(UserRepositoryError::Database)?;
-        let email_str: String = row.try_get("email").map_err(UserRepositoryError::Database)?;
+        let email_str: String = row
+            .try_get("email")
+            .map_err(UserRepositoryError::Database)?;
         let password_hash_str: String = row
             .try_get("password_hash")
             .map_err(UserRepositoryError::Database)?;
@@ -153,11 +152,17 @@ impl SqlxUserRepository {
             UserRepositoryError::Database(sqlx::Error::Decode("invalid email".into()))
         })?;
         let password_hash = PasswordHash::from(password_hash_str);
-        let role = Role::from_str(&role_str).map_err(|e| {
-            UserRepositoryError::Database(sqlx::Error::Decode(e.into()))
-        })?;
+        let role = Role::from_str(&role_str)
+            .map_err(|e| UserRepositoryError::Database(sqlx::Error::Decode(e.into())))?;
 
-        Ok(User::rehydrate(id, email, role, password_hash, created_at, updated_at))
+        Ok(User::rehydrate(
+            id,
+            email,
+            role,
+            password_hash,
+            created_at,
+            updated_at,
+        ))
     }
 }
 
@@ -199,7 +204,10 @@ impl SessionRepository for SqlxSessionRepository {
         Ok(())
     }
 
-    async fn find_by_id(&self, id: &SessionId) -> Result<Option<RefreshSession>, UserRepositoryError> {
+    async fn find_by_id(
+        &self,
+        id: &SessionId,
+    ) -> Result<Option<RefreshSession>, UserRepositoryError> {
         let uuid = Uuid::parse_str(&id.to_string()).unwrap();
         let row = sqlx::query(
             r#"
@@ -266,10 +274,17 @@ impl SessionRepository for SqlxSessionRepository {
 }
 
 impl SqlxSessionRepository {
-    fn row_to_session(&self, row: sqlx::postgres::PgRow) -> Result<RefreshSession, UserRepositoryError> {
+    fn row_to_session(
+        &self,
+        row: sqlx::postgres::PgRow,
+    ) -> Result<RefreshSession, UserRepositoryError> {
         let id: Uuid = row.try_get("id").map_err(UserRepositoryError::Database)?;
-        let user_id: Uuid = row.try_get("user_id").map_err(UserRepositoryError::Database)?;
-        let token_hash_str: String = row.try_get("token_hash").map_err(UserRepositoryError::Database)?;
+        let user_id: Uuid = row
+            .try_get("user_id")
+            .map_err(UserRepositoryError::Database)?;
+        let token_hash_str: String = row
+            .try_get("token_hash")
+            .map_err(UserRepositoryError::Database)?;
         let expires_at: OffsetDateTime = row
             .try_get("expires_at")
             .map_err(UserRepositoryError::Database)?;
@@ -288,6 +303,8 @@ impl SqlxSessionRepository {
         })?;
         let token_hash = RefreshTokenHash::from(token_hash_str);
 
-        Ok(RefreshSession::rehydrate(id, user_id, token_hash, expires_at, revoked_at, created_at))
+        Ok(RefreshSession::rehydrate(
+            id, user_id, token_hash, expires_at, revoked_at, created_at,
+        ))
     }
 }

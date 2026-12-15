@@ -1,5 +1,5 @@
-use crate::modules::identity::domain::value_objects::UserId;
 use crate::modules::household::application::errors::ApplicationError;
+use crate::modules::identity::domain::value_objects::UserId;
 
 #[derive(Debug, Clone)]
 pub struct CreateHouseholdCommand {
@@ -8,12 +8,11 @@ pub struct CreateHouseholdCommand {
 }
 
 impl CreateHouseholdCommand {
-    pub fn try_from_input(
-        name: String,
-        created_by: UserId,
-    ) -> Result<Self, ApplicationError> {
+    pub fn try_from_input(name: String, created_by: UserId) -> Result<Self, ApplicationError> {
         if name.trim().is_empty() {
-            return Err(ApplicationError::Validation("Household name cannot be empty".to_string()));
+            return Err(ApplicationError::Validation(
+                "Household name cannot be empty".to_string(),
+            ));
         }
 
         Ok(Self {

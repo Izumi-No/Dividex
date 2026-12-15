@@ -37,7 +37,9 @@ impl FromStr for SessionId {
     type Err = SessionIdError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Uuid::from_str(s).map(Self).map_err(SessionIdError::InvalidUuid)
+        Uuid::from_str(s)
+            .map(Self)
+            .map_err(SessionIdError::InvalidUuid)
     }
 }
 

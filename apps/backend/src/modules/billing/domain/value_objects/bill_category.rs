@@ -17,7 +17,10 @@ pub enum BillCategory {
 
 impl BillCategory {
     pub fn is_utility(&self) -> bool {
-        matches!(self, Self::UtilityWater | Self::UtilityElectricity | Self::UtilityPipedGas)
+        matches!(
+            self,
+            Self::UtilityWater | Self::UtilityElectricity | Self::UtilityPipedGas
+        )
     }
 
     pub fn is_item_splittable(&self) -> bool {
@@ -26,7 +29,9 @@ impl BillCategory {
 
     pub fn default_split_method(&self) -> SplitMethod {
         match self {
-            Self::UtilityWater | Self::UtilityElectricity | Self::UtilityPipedGas => SplitMethod::Proportional,
+            Self::UtilityWater | Self::UtilityElectricity | Self::UtilityPipedGas => {
+                SplitMethod::Proportional
+            }
             Self::Market | Self::Provisions => SplitMethod::PerItem,
             Self::Fuel => SplitMethod::Proportional,
             Self::TaxIPTU | Self::TaxOther => SplitMethod::Equal,
@@ -121,7 +126,8 @@ impl BillStatus {
     pub fn can_transition_to(&self, new: BillStatus) -> bool {
         matches!(
             (self, new),
-            (BillStatus::Draft, BillStatus::Confirmed) | (BillStatus::Confirmed, BillStatus::Settled)
+            (BillStatus::Draft, BillStatus::Confirmed)
+                | (BillStatus::Confirmed, BillStatus::Settled)
         )
     }
 }

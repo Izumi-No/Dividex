@@ -1,6 +1,6 @@
+use crate::modules::identity::domain::{Email, RefreshSession, SessionId, User, UserId};
 use async_trait::async_trait;
 use std::sync::Arc;
-use crate::modules::identity::domain::{User, UserId, Email, RefreshSession, SessionId};
 
 #[derive(Debug, thiserror::Error)]
 pub enum UserRepositoryError {
@@ -23,8 +23,14 @@ pub trait UserRepository: Send + Sync {
 #[async_trait]
 pub trait SessionRepository: Send + Sync {
     async fn save(&self, session: &RefreshSession) -> Result<(), UserRepositoryError>;
-    async fn find_by_id(&self, id: &SessionId) -> Result<Option<RefreshSession>, UserRepositoryError>;
-    async fn find_active_by_user_id(&self, user_id: &UserId) -> Result<Vec<RefreshSession>, UserRepositoryError>;
+    async fn find_by_id(
+        &self,
+        id: &SessionId,
+    ) -> Result<Option<RefreshSession>, UserRepositoryError>;
+    async fn find_active_by_user_id(
+        &self,
+        user_id: &UserId,
+    ) -> Result<Vec<RefreshSession>, UserRepositoryError>;
     async fn revoke_all_for_user(&self, user_id: &UserId) -> Result<(), UserRepositoryError>;
 }
 
@@ -33,12 +39,18 @@ pub trait SessionRepository: Send + Sync {
 pub trait TransactionalUserRepository: UserRepository {
     /// Create a repository instance bound to an existing transaction
     /// The transaction has 'static lifetime (from pool), reference has 'a lifetime
-    fn with_transaction<'a>(&'a self, tx: &'a mut sqlx::Transaction<'static, sqlx::Postgres>) -> Box<dyn UserRepository + 'a>;
+    fn with_transaction<'a>(
+        &'a self,
+        tx: &'a mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Box<dyn UserRepository + 'a>;
 }
 
 #[async_trait]
 pub trait TransactionalSessionRepository: SessionRepository {
-    fn with_transaction<'a>(&'a self, tx: &'a mut sqlx::Transaction<'static, sqlx::Postgres>) -> Box<dyn SessionRepository + 'a>;
+    fn with_transaction<'a>(
+        &'a self,
+        tx: &'a mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Box<dyn SessionRepository + 'a>;
 }
 
 // Blanket impl for Arc<T>
@@ -69,10 +81,16 @@ impl<T: SessionRepository + ?Sized> SessionRepository for Arc<T> {
     async fn save(&self, session: &RefreshSession) -> Result<(), UserRepositoryError> {
         (**self).save(session).await
     }
-    async fn find_by_id(&self, id: &SessionId) -> Result<Option<RefreshSession>, UserRepositoryError> {
+    async fn find_by_id(
+        &self,
+        id: &SessionId,
+    ) -> Result<Option<RefreshSession>, UserRepositoryError> {
         (**self).find_by_id(id).await
     }
-    async fn find_active_by_user_id(&self, user_id: &UserId) -> Result<Vec<RefreshSession>, UserRepositoryError> {
+    async fn find_active_by_user_id(
+        &self,
+        user_id: &UserId,
+    ) -> Result<Vec<RefreshSession>, UserRepositoryError> {
         (**self).find_active_by_user_id(user_id).await
     }
     async fn revoke_all_for_user(&self, user_id: &UserId) -> Result<(), UserRepositoryError> {
@@ -83,14 +101,20 @@ impl<T: SessionRepository + ?Sized> SessionRepository for Arc<T> {
 // Transactional blanket impls for Arc
 #[async_trait]
 impl<T: TransactionalUserRepository + ?Sized> TransactionalUserRepository for Arc<T> {
-    fn with_transaction<'a>(&'a self, tx: &'a mut sqlx::Transaction<'static, sqlx::Postgres>) -> Box<dyn UserRepository + 'a> {
+    fn with_transaction<'a>(
+        &'a self,
+        tx: &'a mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Box<dyn UserRepository + 'a> {
         (**self).with_transaction(tx)
     }
 }
 
 #[async_trait]
 impl<T: TransactionalSessionRepository + ?Sized> TransactionalSessionRepository for Arc<T> {
-    fn with_transaction<'a>(&'a self, tx: &'a mut sqlx::Transaction<'static, sqlx::Postgres>) -> Box<dyn SessionRepository + 'a> {
+    fn with_transaction<'a>(
+        &'a self,
+        tx: &'a mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Box<dyn SessionRepository + 'a> {
         (**self).with_transaction(tx)
     }
 }

@@ -4,13 +4,13 @@
 
 #[cfg(feature = "observability")]
 use {
-    axum::{response::Json, routing::get, Router},
-    serde::Serialize,
-    sqlx::PgPool,
-    redis::aio::ConnectionManager,
-    std::sync::Arc,
     crate::modules::identity::application::ports::vault::VaultClient,
     crate::modules::identity::infrastructure::vault::OpenBaoClient,
+    axum::{Router, response::Json, routing::get},
+    redis::aio::ConnectionManager,
+    serde::Serialize,
+    sqlx::PgPool,
+    std::sync::Arc,
 };
 
 #[cfg(feature = "observability")]
@@ -40,7 +40,10 @@ pub fn health_routes(
 ) -> Router {
     Router::new()
         .route("/health/live", get(liveness))
-        .route("/health/ready", get(move || readiness(pg_pool, valkey, vault)))
+        .route(
+            "/health/ready",
+            get(move || readiness(pg_pool, valkey, vault)),
+        )
         .route("/health/startup", get(startup))
 }
 
@@ -76,7 +79,10 @@ async fn readiness(
     // Valkey
     let start = std::time::Instant::now();
     let mut valkey_conn = (*valkey).to_owned();
-    let valkey_status = match redis::cmd("PING").query_async::<String>(&mut valkey_conn).await {
+    let valkey_status = match redis::cmd("PING")
+        .query_async::<String>(&mut valkey_conn)
+        .await
+    {
         Ok(_) => ("ok", None),
         Err(e) => ("fail", Some(e.to_string())),
     };
