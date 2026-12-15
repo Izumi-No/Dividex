@@ -1,0 +1,81 @@
+# Cargo Deny Configuration
+# https://github.com/EmbarkStudios/cargo-deny
+
+[licenses]
+# Allow list of licenses - matches dependency-review-config.yml plus 0BSD
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-DFS-2016",
+    "Zlib",
+    "0BSD",
+    "Unlicense",
+    "MPL-2.0",
+    "LGPL-2.1-only",
+    "LGPL-2.1-or-later",
+    "LGPL-3.0-only",
+    "LGPL-3.0-or-later",
+]
+
+# Deny list (empty - we use allow list instead)
+# deny = []
+
+# Allow licenses by ID from SPDX
+allow-osi-approved = false
+allow-fsf-libre = false
+
+[licenses.allow]
+# Allow specific packages with licenses not in the allow list (if needed)
+# "package-name" = "justification"
+
+[bans]
+# Deny specific crates or versions
+# deny = []
+
+# Allow specific crates that would otherwise be banned
+# allow = []
+
+# Deny crates with these licenses
+# deny-licenses = []
+
+# Allow crates with these licenses even if they're in deny-licenses
+# allow-licenses = []
+
+# Allow multiple versions of the same crate (for workspace members)
+multiple-versions = "allow"
+
+[advisories]
+# Vulnerability database settings
+db = "https://github.com/RustSec/advisory-db.git"
+db-path = ""
+
+# Allow specific advisories (with justification)
+# allow = []
+
+# Allow advisories for dev-dependencies
+allow-dev = false
+
+# Allow advisories for specific crates
+# allow-crates = []
+
+# Ignore unfixed advisories
+# ignore-unfixed = false
+
+# Ignore yanked advisories
+# ignore-yanked = false
+
+[sources]
+# Allow crates from these registries
+allow-unknown-registries = false
+
+# Allow git sources
+allow-git = true
+
+# Allow local path sources
+allow-path = true
+
+# Allowed registries
+allow-registries = ["crates.io"]
