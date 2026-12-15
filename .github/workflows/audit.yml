@@ -26,7 +26,7 @@ jobs:
           key: cargo-audit-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
       - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+        run: cargo install cargo-audit --locked --force
 
       - name: Run cargo-audit
         run: |
@@ -96,7 +96,7 @@ jobs:
           key: cargo-deny-${{ runner.os }}-${{ hashFiles('apps/backend/Cargo.lock') }}
 
       - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
+        run: cargo install cargo-deny --locked --force
 
       - name: Run cargo-deny check
         run: cargo deny check
