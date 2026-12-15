@@ -173,15 +173,21 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        features: [
-          "",                    # default
-          "observability",
-          "api-docs",
-          "config",
-          "full",
-          "observability,api-docs",
-          "observability,config",
-        ]
+        include:
+          - features: ""
+            cache_key: default
+          - features: "observability"
+            cache_key: observability
+          - features: "api-docs"
+            cache_key: api-docs
+          - features: "config"
+            cache_key: config
+          - features: "full"
+            cache_key: full
+          - features: "observability,api-docs"
+            cache_key: observability-api-docs
+          - features: "observability,config"
+            cache_key: observability-config
     steps:
       - uses: actions/checkout@v4
       
@@ -196,7 +202,7 @@ jobs:
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             apps/backend/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}-${{ matrix.features }}
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}-${{ matrix.cache_key }}
       
       - name: Build with features
         if: matrix.features != ''
