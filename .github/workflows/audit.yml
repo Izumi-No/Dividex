@@ -51,7 +51,7 @@ jobs:
         run: cargo install cargo-deny --locked
 
       - name: Run cargo-deny check
-        run: cargo deny check --config deny.toml
+        run: cargo deny check --config-file deny.toml
 
   dependency-review:
     name: Dependency Review
