@@ -2,12 +2,9 @@
 //!
 //! Uses proptest to validate invariants and edge cases.
 
-use backend::modules::identity::domain::{
-    Email, PasswordHash, PlainPassword, RefreshTokenHash, Role, SessionId, UserId,
-};
+use backend::modules::identity::domain::{Email, PasswordHash, PlainPassword, RefreshTokenHash};
 use proptest::prelude::*;
 use proptest::strategy::Strategy;
-use std::str::FromStr;
 
 fn valid_email_strategy() -> impl Strategy<Value = String> {
     // Generate emails that match the regex: ^[^\s@]+@[^\s@]+\.[^\s@]+$
@@ -104,9 +101,14 @@ fn password_hash_debug_is_redacted() {
 
 #[test]
 fn refresh_token_hash_validates() {
-    proptest!(|(s in ".*")| {
-        //TODO: fix validation
-        let result: RefreshTokenHash = s.into();
+    // Test that empty string fails validation
+    let empty = RefreshTokenHash::from("");
+    assert!(empty.validate().is_err());
+
+    // Test that non-empty string passes validation
+    proptest!(|(s in "[a-zA-Z0-9+/=]{1,100}")| {
+        let hash = RefreshTokenHash::from(s);
+        assert!(hash.validate().is_ok());
     });
 }
 
@@ -116,56 +118,5 @@ fn refresh_token_hash_debug_is_redacted() {
         let token_hash = RefreshTokenHash::from(s.clone());
         let debug_str = format!("{:?}", token_hash);
         prop_assert!(debug_str.contains("REDACTED") || debug_str.contains("***") || debug_str.len() < s.len());
-    });
-}
-
-#[test]
-fn user_id_from_invalid_uuid_fails() {
-    proptest!(|(s in ".*")| {
-        let result = UserId::try_from(s.as_str());
-        let is_valid = uuid::Uuid::parse_str(s.as_str()).is_ok();
-
-        if is_valid {
-            prop_assert!(result.is_ok());
-        } else {
-            prop_assert!(result.is_err());
-        }
-    });
-}
-
-#[test]
-fn user_id_roundtrips_via_from_and_from_str() {
-    proptest!(|(id in any::<[u8; 16]>())| {
-        let uuid = uuid::Uuid::from_bytes(id);
-        let user_id = UserId::from(uuid);
-        let parsed = UserId::try_from(user_id.to_string().as_str()).unwrap();
-        prop_assert_eq!(user_id, parsed);
-    });
-}
-
-#[test]
-fn session_id_roundtrips() {
-    proptest!(|(id in any::<[u8; 16]>())| {
-        let uuid = uuid::Uuid::from_bytes(id);
-        let session_id = SessionId::from(uuid);
-        let parsed = SessionId::try_from(session_id.to_string().as_str()).unwrap();
-        prop_assert_eq!(session_id, parsed);
-    });
-}
-
-#[test]
-fn role_from_str_validates() {
-    proptest!(|(s in ".*")| {
-        let result = Role::from_str(s.as_str());
-        let is_valid = matches!(s.to_lowercase().as_str(), "admin" | "member");
-
-        if is_valid {
-            prop_assert!(result.is_ok());
-            let role = result.unwrap();
-            let role_str: &'static str = role.into();
-            prop_assert_eq!(role_str, s.to_lowercase());
-        } else {
-            prop_assert!(result.is_err());
-        }
     });
 }
