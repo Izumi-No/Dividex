@@ -1,0 +1,43 @@
+server:
+  host: "0.0.0.0"
+  port: 3000
+
+database:
+  url: "postgres://postgres:postgres@127.0.0.1:5432/postgres"
+  max_connections: 20
+
+valkey:
+  url: "redis://:valkey@127.0.0.1:6379"
+  stream_name: "identity:events"
+  max_retries: 5
+  base_backoff_ms: 200
+
+vault:
+  address: "http://127.0.0.1:8200"
+  token: "root"
+  mount_path: "secret"
+  secret_path: "identity/paseto-keys"
+
+observability:
+  otlp_endpoint: "http://localhost:4317"
+  trace_sample_rate: 0.1
+  metrics_port: 9090
+  log_level: "info"
+
+auth:
+  access_token_ttl_secs: 900      # 15 min
+  refresh_token_ttl_secs: 604800  # 7 days
+
+billing:
+  tesseract:
+    language: "por"
+  llm_vision:
+    base_url: "http://localhost:20128/v1"
+    api_key: ""  # set DIVIDEX__BILLING__LLM_VISION__API_KEY
+    model: "nemotron-4-340b-vision"
+    confidence_threshold: 0.85
+    ocr_weight: 0.4
+    nemotron_weight: 0.6
+    auto_create_threshold: 0.90
+  cache:
+    ttl_hours: 24

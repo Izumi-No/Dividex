@@ -1,0 +1,56 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# IDE/Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Docker
+docker-compose.override.yml
+
+# Test artifacts
+coverage/
+*.profraw
+*.profdata
+
+# Logs
+*.log
+logs/
+
+# Build artifacts
+dist/
+build/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# IDE specific
+*.vsix
+
+# Data directories (docker volumes, database files)
+data/
+
+# Cargo check cache
+.flycheck*
+
+# Profiling
+flamegraph.svg
+
+# Submodules (handle separately)
+ecc/

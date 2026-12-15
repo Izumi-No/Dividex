@@ -1,0 +1,56 @@
+services:
+    postgres:
+        image: postgres:17-alpine
+        environment:
+            POSTGRES_DB: postgres
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+        volumes:
+            - ./data/pg-data:/var/lib/postgresql/data
+        ports:
+            - "127.0.0.1:5432:5432"
+        networks:
+            - data_net
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    valkey:
+        image: valkey/valkey:9.2.2-alpine
+        command:
+            - valkey-server
+            - --requirepass
+            - ${VALKEY_PASSWORD:-valkey}
+            - --appendonly
+            - "yes"
+        volumes:
+            - ./data/valkey-data:/data
+        ports:
+            - "127.0.0.1:6379:6379"
+        networks:
+            - data_net
+        healthcheck:
+            test: ["CMD", "valkey-cli", "-a", "valkey", "ping"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+    secrets:
+        image: openbao/openbao:2.7.3
+        command: server -dev -dev-root-token-id="root" -dev-listen-address="0.0.0.0:8200"
+        ports:
+            - "127.0.0.1:8200:8200"
+        environment:
+            - BAO_DEV_ROOT_TOKEN_ID=root
+            - BAO_DEV_LISTEN_ADDRESS=0.0.0.0:8200
+        healthcheck:
+            test: ["CMD", "wget", "-q", "--spider", "http://0.0.0.0:8200/v1/sys/health"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+
+networks:
+    data_net:
+        driver: bridge

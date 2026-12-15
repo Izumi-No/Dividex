@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "magicuidesign-mcp": {
+      "command": "npx",
+      "args": ["-y", "@magicuidesign/mcp@latest"]
+    },
+    "next-devtools": {
+      "command": "npx",
+      "args": ["-y", "next-devtools-mcp@latest"]
+    },
+    "metro-zustand": {
+      "command": "npx",
+      "args": ["-y", "github:steve228uk/metro-mcp-plugin-zustand"]
+    },
+    "understand-anything": {
+      "command": "npx",
+      "args": ["-y", "github:Egonex-AI/Understand-Anything"]
+    }
+  }
+}
