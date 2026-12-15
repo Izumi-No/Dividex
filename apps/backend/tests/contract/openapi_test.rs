@@ -4,9 +4,9 @@
 
 #[cfg(feature = "api-docs")]
 mod contract_tests {
-    use utoipa::OpenApi;
-    use utoipa::openapi::security::{SecurityScheme, HttpBuilder, HttpAuthScheme};
     use utoipa::Modify;
+    use utoipa::OpenApi;
+    use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 
     #[derive(OpenApi)]
     #[openapi(
@@ -49,10 +49,12 @@ mod contract_tests {
             if let Some(components) = openapi.components.as_mut() {
                 components.add_security_scheme(
                     "bearer_auth",
-                    SecurityScheme::Http(HttpBuilder::new()
-                        .scheme(HttpAuthScheme::Bearer)
-                        .bearer_format("JWT")
-                        .build()),
+                    SecurityScheme::Http(
+                        HttpBuilder::new()
+                            .scheme(HttpAuthScheme::Bearer)
+                            .bearer_format("JWT")
+                            .build(),
+                    ),
                 );
             }
         }
@@ -62,13 +64,13 @@ mod contract_tests {
     fn openapi_spec_is_valid() {
         let spec = ApiDoc::openapi();
         let json = serde_json::to_value(&spec).unwrap();
-        
+
         // Basic structure validation
         assert!(json.get("openapi").is_some());
         assert!(json.get("info").is_some());
         assert!(json.get("paths").is_some());
         assert!(json.get("components").is_some());
-        
+
         // Check paths exist
         let paths = json.get("paths").unwrap().as_object().unwrap();
         assert!(paths.contains_key("/auth/register"));
@@ -85,11 +87,15 @@ mod contract_tests {
     fn openapi_spec_has_security_scheme() {
         let spec = ApiDoc::openapi();
         let json = serde_json::to_value(&spec).unwrap();
-        
+
         let components = json.get("components").unwrap().as_object().unwrap();
         assert!(components.contains_key("securitySchemes"));
-        
-        let security_schemes = components.get("securitySchemes").unwrap().as_object().unwrap();
+
+        let security_schemes = components
+            .get("securitySchemes")
+            .unwrap()
+            .as_object()
+            .unwrap();
         assert!(security_schemes.contains_key("bearer_auth"));
     }
 
@@ -97,12 +103,13 @@ mod contract_tests {
     fn openapi_spec_has_required_schemas() {
         let spec = ApiDoc::openapi();
         let json = serde_json::to_value(&spec).unwrap();
-        
-        let schemas = json.get("components")
+
+        let schemas = json
+            .get("components")
             .and_then(|c| c.get("schemas"))
             .and_then(|s| s.as_object())
             .unwrap();
-        
+
         assert!(schemas.contains_key("RegisterInput"));
         assert!(schemas.contains_key("LoginInput"));
         assert!(schemas.contains_key("RefreshInput"));

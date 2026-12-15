@@ -1,4 +1,6 @@
-use crate::modules::identity::application::ports::event_publisher::{EventPublisher, TransactionalEventPublisher as TxEventPublisher};
+use crate::modules::identity::application::ports::event_publisher::{
+    EventPublisher, TransactionalEventPublisher as TxEventPublisher,
+};
 use crate::modules::identity::domain::DomainEvent;
 use redis::aio::ConnectionManager;
 use sqlx::{PgPool, Row};
@@ -122,7 +124,7 @@ impl OutboxPublisher {
 
     async fn process_batch(&mut self) -> Result<(), anyhow::Error> {
         let events = self.fetch_unpublished_events().await?;
-        
+
         if events.is_empty() {
             return Ok(());
         }
@@ -174,7 +176,7 @@ impl OutboxPublisher {
     async fn publish_event(&mut self, event: &OutboxEvent) -> Result<(), anyhow::Error> {
         // Publish to Valkey stream
         let payload = serde_json::to_string(&event.payload)?;
-        
+
         let _: String = redis::cmd("XADD")
             .arg(&self.stream_name)
             .arg("*")
@@ -189,7 +191,10 @@ impl OutboxPublisher {
             .query_async(&mut self.valkey_manager)
             .await?;
 
-        debug!("Published event {} to stream {}", event.id, self.stream_name);
+        debug!(
+            "Published event {} to stream {}",
+            event.id, self.stream_name
+        );
         Ok(())
     }
 
@@ -249,10 +254,12 @@ impl TransactionalEventPublisher {
         &self,
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         events: Vec<DomainEvent>,
-    ) -> Result<(), crate::modules::identity::application::ports::event_publisher::EventPublishError> {
+    ) -> Result<(), crate::modules::identity::application::ports::event_publisher::EventPublishError>
+    {
         for event in events {
-            let (aggregate_type, aggregate_id, event_type, payload) = self.event_to_outbox(&event)?;
-            
+            let (aggregate_type, aggregate_id, event_type, payload) =
+                self.event_to_outbox(&event)?;
+
             sqlx::query(
                 r#"
                 INSERT INTO outbox (aggregate_type, aggregate_id, event_type, payload)
@@ -270,10 +277,20 @@ impl TransactionalEventPublisher {
         Ok(())
     }
 
-    fn event_to_outbox(&self, event: &DomainEvent) -> Result<(String, String, String, serde_json::Value), crate::modules::identity::application::ports::event_publisher::EventPublishError> {
+    fn event_to_outbox(
+        &self,
+        event: &DomainEvent,
+    ) -> Result<
+        (String, String, String, serde_json::Value),
+        crate::modules::identity::application::ports::event_publisher::EventPublishError,
+    > {
         use crate::modules::identity::domain::DomainEvent;
         match event {
-            DomainEvent::UserRegistered { user_id, email, role } => Ok((
+            DomainEvent::UserRegistered {
+                user_id,
+                email,
+                role,
+            } => Ok((
                 "User".to_string(),
                 user_id.to_string(),
                 "UserRegistered".to_string(),
@@ -309,7 +326,11 @@ impl TransactionalEventPublisher {
                     "user_id": user_id.to_string(),
                 }),
             )),
-            DomainEvent::RefreshSessionIssued { session_id, user_id, expires_at } => Ok((
+            DomainEvent::RefreshSessionIssued {
+                session_id,
+                user_id,
+                expires_at,
+            } => Ok((
                 "RefreshSession".to_string(),
                 session_id.to_string(),
                 "RefreshSessionIssued".to_string(),
@@ -319,7 +340,10 @@ impl TransactionalEventPublisher {
                     "expires_at": expires_at.to_string(),
                 }),
             )),
-            DomainEvent::RefreshSessionRevoked { session_id, user_id } => Ok((
+            DomainEvent::RefreshSessionRevoked {
+                session_id,
+                user_id,
+            } => Ok((
                 "RefreshSession".to_string(),
                 session_id.to_string(),
                 "RefreshSessionRevoked".to_string(),
@@ -336,17 +360,21 @@ impl TransactionalEventPublisher {
 /// Uses a new transaction for each publish call (for non-transactional use cases)
 #[async_trait::async_trait]
 impl EventPublisher for TransactionalEventPublisher {
-    async fn publish(&self, events: Vec<DomainEvent>) -> Result<(), crate::modules::identity::application::ports::event_publisher::EventPublishError> {
+    async fn publish(
+        &self,
+        events: Vec<DomainEvent>,
+    ) -> Result<(), crate::modules::identity::application::ports::event_publisher::EventPublishError>
+    {
         // For non-transactional use, start a new transaction
         let mut tx = self.pool.begin().await
             .map_err(|e| crate::modules::identity::application::ports::event_publisher::EventPublishError::Database(e.to_string()))?;
-        
+
         self.publish_to_outbox(&mut tx, events).await
             .map_err(|e| crate::modules::identity::application::ports::event_publisher::EventPublishError::Database(e.to_string()))?;
-        
+
         tx.commit().await
             .map_err(|e| crate::modules::identity::application::ports::event_publisher::EventPublishError::Database(e.to_string()))?;
-        
+
         Ok(())
     }
 }
@@ -357,7 +385,8 @@ impl TxEventPublisher for TransactionalEventPublisher {
         &self,
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         events: Vec<DomainEvent>,
-    ) -> Result<(), crate::modules::identity::application::ports::event_publisher::EventPublishError> {
+    ) -> Result<(), crate::modules::identity::application::ports::event_publisher::EventPublishError>
+    {
         self.publish_to_outbox(tx, events).await
     }
 }
@@ -378,17 +407,21 @@ impl OutboxEventPublisher {
 
 #[async_trait::async_trait]
 impl EventPublisher for OutboxEventPublisher {
-    async fn publish(&self, events: Vec<DomainEvent>) -> Result<(), crate::modules::identity::application::ports::event_publisher::EventPublishError> {
+    async fn publish(
+        &self,
+        events: Vec<DomainEvent>,
+    ) -> Result<(), crate::modules::identity::application::ports::event_publisher::EventPublishError>
+    {
         // For non-transactional use, start a new transaction
         let mut tx = self.inner.pool.begin().await
             .map_err(|e| crate::modules::identity::application::ports::event_publisher::EventPublishError::Database(e.to_string()))?;
-        
+
         self.inner.publish_to_outbox(&mut tx, events).await
             .map_err(|e| crate::modules::identity::application::ports::event_publisher::EventPublishError::Database(e.to_string()))?;
-        
+
         tx.commit().await
             .map_err(|e| crate::modules::identity::application::ports::event_publisher::EventPublishError::Database(e.to_string()))?;
-        
+
         Ok(())
     }
 }

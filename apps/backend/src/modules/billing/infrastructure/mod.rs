@@ -1,10 +1,10 @@
-pub mod persistence;
+pub mod api;
 pub mod external;
 pub mod messaging;
-pub mod api;
+pub mod persistence;
 
-pub use persistence::{SqlxBillRepository, BillingUnitOfWork, BillingUnitOfWorkFactory};
-pub use external::ocr::{TesseractOcrService, NemotronVisionClientImpl, ValkeyOcrCache};
-pub use external::enhanced_ocr::{EnhancedOcrServiceImpl, EnhancedOcrConfig};
-pub use messaging::{ValkeyEventPublisher, TransactionalEventPublisher, OutboxEventPublisher};
 pub use api::routes::billing_routes;
+pub use external::enhanced_ocr::{EnhancedOcrConfig, EnhancedOcrServiceImpl};
+pub use external::ocr::{NemotronVisionClientImpl, TesseractOcrService, ValkeyOcrCache};
+pub use messaging::{OutboxEventPublisher, TransactionalEventPublisher, ValkeyEventPublisher};
+pub use persistence::{BillingUnitOfWork, BillingUnitOfWorkFactory, SqlxBillRepository};

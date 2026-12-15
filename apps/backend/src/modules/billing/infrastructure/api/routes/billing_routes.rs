@@ -1,24 +1,30 @@
 use crate::modules::billing::application::commands::{
-    ConfirmBillCommand, CreateBillCommand, CreateBillInput, SettleBillCommand, UpdateBillSplitInput, UpdateBillSplitsCommand,
+    ConfirmBillCommand, CreateBillCommand, CreateBillInput, SettleBillCommand,
+    UpdateBillSplitInput, UpdateBillSplitsCommand,
 };
 use crate::modules::billing::application::dtos::input::{
     GetMonthlyBalancesQuery, GetSpendingByCategoryQuery, ListBillsQuery,
 };
 use crate::modules::billing::application::errors::ApplicationError;
-use crate::modules::billing::application::handlers::{BillCommandHandler, BillQueryHandler, BillTypeHandler};
-use crate::modules::billing::application::ports::{BillRepository, BillTypeRepository, EventPublisher, TransactionalEventPublisher, HouseholdRepository, MemberRepository, OcrService};
+use crate::modules::billing::application::handlers::{
+    BillCommandHandler, BillQueryHandler, BillTypeHandler,
+};
+use crate::modules::billing::application::ports::{
+    BillRepository, BillTypeRepository, EventPublisher, HouseholdRepository, MemberRepository,
+    OcrService, TransactionalEventPublisher,
+};
 use crate::modules::billing::domain::value_objects::{BillId, BillTypeId, BlameInfo};
 use crate::modules::billing::infrastructure::persistence::BillingUnitOfWorkFactory;
 use crate::modules::household::domain::value_objects::{HouseholdId, Period};
 use crate::modules::identity::application::handlers::{AccessTokenClaims, PasetoKeys};
 use crate::modules::identity::infrastructure::api::routes::auth_middleware;
 use axum::{
+    Router,
     extract::{Extension, Path, Query, State},
     http::StatusCode,
     middleware,
     response::{IntoResponse, Json},
     routing::{get, post},
-    Router,
 };
 use garde::Validate;
 use std::sync::Arc;
@@ -53,13 +59,31 @@ where
             get(list_bills::<B, BT, H, M, P, T, O>).post(create_bill::<B, BT, H, M, P, T, O>),
         )
         .route("/bills/{id}", get(get_bill::<B, BT, H, M, P, T, O>))
-        .route("/bills/{id}/confirm", post(confirm_bill::<B, BT, H, M, P, T, O>))
-        .route("/bills/{id}/settle", post(settle_bill::<B, BT, H, M, P, T, O>))
-        .route("/bills/{id}/recalculate-splits", post(recalculate_splits::<B, BT, H, M, P, T, O>))
+        .route(
+            "/bills/{id}/confirm",
+            post(confirm_bill::<B, BT, H, M, P, T, O>),
+        )
+        .route(
+            "/bills/{id}/settle",
+            post(settle_bill::<B, BT, H, M, P, T, O>),
+        )
+        .route(
+            "/bills/{id}/recalculate-splits",
+            post(recalculate_splits::<B, BT, H, M, P, T, O>),
+        )
         .route("/bill-types", get(list_bill_types::<B, BT, H, M, P, T, O>))
-        .route("/bill-types/{id}", get(get_bill_type::<B, BT, H, M, P, T, O>))
-        .route("/billing/balances", get(get_monthly_balances::<B, BT, H, M, P, T, O>))
-        .route("/billing/spending", get(get_spending_by_category::<B, BT, H, M, P, T, O>))
+        .route(
+            "/bill-types/{id}",
+            get(get_bill_type::<B, BT, H, M, P, T, O>),
+        )
+        .route(
+            "/billing/balances",
+            get(get_monthly_balances::<B, BT, H, M, P, T, O>),
+        )
+        .route(
+            "/billing/spending",
+            get(get_spending_by_category::<B, BT, H, M, P, T, O>),
+        )
         .with_state(state)
         .layer(middleware::from_fn_with_state(paseto_keys, auth_middleware))
 }
@@ -133,7 +157,10 @@ where
     let cmd = CreateBillCommand::try_from_input(input, &[])?;
 
     let mut uow = state.uow_factory.begin().await?;
-    let bill = state.command_handler.create_bill_with_uow(cmd, &mut uow).await?;
+    let bill = state
+        .command_handler
+        .create_bill_with_uow(cmd, &mut uow)
+        .await?;
     uow.commit().await?;
 
     Ok((StatusCode::CREATED, Json(bill)))
@@ -185,10 +212,16 @@ where
     T: TransactionalEventPublisher + Send + Sync + 'static,
     O: OcrService + Send + Sync + 'static,
 {
-    let member_id = state.command_handler.member_id_for_user(claims.user_id).await?;
+    let member_id = state
+        .command_handler
+        .member_id_for_user(claims.user_id)
+        .await?;
     let cmd = ConfirmBillCommand::try_from_input(id, member_id)?;
     let mut uow = state.uow_factory.begin().await?;
-    state.command_handler.confirm_bill_with_uow(cmd, &mut uow).await?;
+    state
+        .command_handler
+        .confirm_bill_with_uow(cmd, &mut uow)
+        .await?;
     uow.commit().await?;
     Ok(StatusCode::OK)
 }
@@ -213,10 +246,16 @@ where
     T: TransactionalEventPublisher + Send + Sync + 'static,
     O: OcrService + Send + Sync + 'static,
 {
-    let member_id = state.command_handler.member_id_for_user(claims.user_id).await?;
+    let member_id = state
+        .command_handler
+        .member_id_for_user(claims.user_id)
+        .await?;
     let cmd = SettleBillCommand::try_from_input(id, member_id)?;
     let mut uow = state.uow_factory.begin().await?;
-    state.command_handler.settle_bill_with_uow(cmd, &mut uow).await?;
+    state
+        .command_handler
+        .settle_bill_with_uow(cmd, &mut uow)
+        .await?;
     uow.commit().await?;
     Ok(StatusCode::OK)
 }
@@ -242,16 +281,24 @@ where
     T: TransactionalEventPublisher + Send + Sync + 'static,
     O: OcrService + Send + Sync + 'static,
 {
-    let member_id = state.command_handler.member_id_for_user(claims.user_id).await?;
-    
+    let member_id = state
+        .command_handler
+        .member_id_for_user(claims.user_id)
+        .await?;
+
     // Get the bill to retrieve total_amount for split calculation
     let bill = state.query_handler.get_bill(id).await?;
-    let total_amount = crate::modules::household::domain::value_objects::Money::from_cents(bill.total_amount.cents);
+    let total_amount = crate::modules::household::domain::value_objects::Money::from_cents(
+        bill.total_amount.cents,
+    );
     let blame = BlameInfo::new_manual(member_id);
     let cmd = UpdateBillSplitsCommand::try_from_input(id, input, total_amount, blame)?;
-    
+
     let mut uow = state.uow_factory.begin().await?;
-    state.command_handler.update_bill_splits_with_uow(cmd, &mut uow).await?;
+    state
+        .command_handler
+        .update_bill_splits_with_uow(cmd, &mut uow)
+        .await?;
     uow.commit().await?;
     Ok(StatusCode::OK)
 }
@@ -329,7 +376,9 @@ where
     T: TransactionalEventPublisher + Send + Sync + 'static,
     O: OcrService + Send + Sync + 'static,
 {
-    query.validate(&()).map_err(|e| AppError::Validation(e.to_string()))?;
+    query
+        .validate(&())
+        .map_err(|e| AppError::Validation(e.to_string()))?;
     let balances = state
         .query_handler
         .get_monthly_balances(query.household_id, query.month)
@@ -357,7 +406,9 @@ where
     T: TransactionalEventPublisher + Send + Sync + 'static,
     O: OcrService + Send + Sync + 'static,
 {
-    query.validate(&()).map_err(|e| AppError::Validation(e.to_string()))?;
+    query
+        .validate(&())
+        .map_err(|e| AppError::Validation(e.to_string()))?;
     let period = Period::new(query.period_start, query.period_end)
         .map_err(|e| AppError::Validation(e.to_string()))?;
     let spending = state
@@ -387,7 +438,9 @@ where
     T: TransactionalEventPublisher + Send + Sync + 'static,
     O: OcrService + Send + Sync + 'static,
 {
-    query.validate(&()).map_err(|e| AppError::Validation(e.to_string()))?;
+    query
+        .validate(&())
+        .map_err(|e| AppError::Validation(e.to_string()))?;
     let filter = crate::modules::billing::domain::repositories::BillFilter {
         household_id: query.household_id,
         bill_type_id: query.bill_type_id,
@@ -462,4 +515,3 @@ impl IntoResponse for AppError {
 }
 
 // Dummy OCR type is no longer required: all bill routes share the full state generic.
-

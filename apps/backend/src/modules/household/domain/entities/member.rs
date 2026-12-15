@@ -1,5 +1,5 @@
-use crate::modules::household::domain::value_objects::{MemberId, Weight};
 use crate::modules::household::domain::errors::HouseholdError;
+use crate::modules::household::domain::value_objects::{MemberId, Weight};
 use crate::modules::identity::domain::value_objects::UserId;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -11,7 +11,7 @@ pub struct Member {
     household_id: Uuid, // HouseholdId but using Uuid for cross-module reference
     user_id: UserId,
     name: String,
-    weight_default: Weight,        // Default weight for proportional splits
+    weight_default: Weight, // Default weight for proportional splits
     is_admin: bool,
     joined_at: OffsetDateTime,
     left_at: Option<OffsetDateTime>,
@@ -126,8 +126,9 @@ mod tests {
             "João".to_string(),
             Weight::from_basis_points(5000).unwrap(),
             true,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         assert_eq!(member.name(), "João");
         assert!(member.is_admin());
         assert!(member.is_active());

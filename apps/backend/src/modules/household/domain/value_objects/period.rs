@@ -35,7 +35,10 @@ impl Period {
         let next_month = if month == 12 { 1 } else { month + 1 };
         let next_year = if month == 12 { year + 1 } else { year };
         let end = Date::from_calendar_date(next_year, next_month.try_into().unwrap(), 1)
-            .map_err(|_| PeriodError::InvalidDate { year: next_year, month: next_month })?
+            .map_err(|_| PeriodError::InvalidDate {
+                year: next_year,
+                month: next_month,
+            })?
             .previous_day()
             .ok_or(PeriodError::InvalidDate { year, month })?;
 
@@ -97,8 +100,12 @@ impl FromStr for Period {
         if parts.len() != 2 {
             return Err(PeriodError::InvalidFormat);
         }
-        let year = parts[0].parse::<i32>().map_err(|_| PeriodError::InvalidFormat)?;
-        let month = parts[1].parse::<u8>().map_err(|_| PeriodError::InvalidFormat)?;
+        let year = parts[0]
+            .parse::<i32>()
+            .map_err(|_| PeriodError::InvalidFormat)?;
+        let month = parts[1]
+            .parse::<u8>()
+            .map_err(|_| PeriodError::InvalidFormat)?;
         Self::from_year_month(year, month)
     }
 }
@@ -111,8 +118,14 @@ mod tests {
     #[test]
     fn period_from_year_month() {
         let period = Period::from_year_month(2025, 1).unwrap();
-        assert_eq!(period.start(), Date::from_calendar_date(2025, Month::January, 1).unwrap());
-        assert_eq!(period.end(), Date::from_calendar_date(2025, Month::January, 31).unwrap());
+        assert_eq!(
+            period.start(),
+            Date::from_calendar_date(2025, Month::January, 1).unwrap()
+        );
+        assert_eq!(
+            period.end(),
+            Date::from_calendar_date(2025, Month::January, 31).unwrap()
+        );
     }
 
     #[test]
@@ -139,7 +152,7 @@ mod tests {
         let period = Period::from_year_month(2025, 1).unwrap();
         let next = period.next();
         assert_eq!(next.start().month(), Month::February);
-        
+
         let prev = period.previous();
         assert_eq!(prev.start().month(), Month::December);
         assert_eq!(prev.start().year(), 2024);

@@ -7,8 +7,13 @@ pub mod vault;
 #[cfg(test)]
 mod vault_integration_test;
 
-pub use api::{auth_routes, user_routes, AppError};
-pub use messaging::{ValkeyEventPublisher, ValkeyEventPublisherBuilder, OutboxPublisher, OutboxPublisherConfig, TransactionalEventPublisher, OutboxEventPublisher};
-pub use persistence::{SqlxSessionRepository, SqlxUserRepository, TypedUnitOfWork, UnitOfWorkFactory};
+pub use api::{AppError, auth_routes, user_routes};
+pub use messaging::{
+    OutboxEventPublisher, OutboxPublisher, OutboxPublisherConfig, TransactionalEventPublisher,
+    ValkeyEventPublisher, ValkeyEventPublisherBuilder,
+};
+pub use persistence::{
+    SqlxSessionRepository, SqlxUserRepository, TypedUnitOfWork, UnitOfWorkFactory,
+};
 pub use security::Argon2PasswordHasher;
 pub use vault::OpenBaoClient;

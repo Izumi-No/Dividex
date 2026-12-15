@@ -2,13 +2,15 @@ use std::sync::Arc;
 use std::time::Duration as StdDuration;
 use time::Duration;
 
-use axum::{middleware, Router};
+use axum::{Router, middleware};
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
-use tracing::{info, Level};
+use tracing::{Level, info};
 
 #[cfg(feature = "observability")]
-use backend::observability::{init_tracing, init_metrics, health::health_routes, metrics_middleware, shutdown_tracing};
+use backend::observability::{
+    health::health_routes, init_metrics, init_tracing, metrics_middleware, shutdown_tracing,
+};
 
 #[cfg(feature = "observability")]
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
@@ -16,38 +18,35 @@ use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 #[cfg(feature = "config")]
 use backend::config::settings::Settings;
 
-use backend::modules::identity::application::handlers::{AuthHandler, UserHandler};
-use backend::modules::identity::infrastructure::api::routes::auth_middleware;
 use backend::modules::household::application::handlers::HouseholdHandler;
+use backend::modules::identity::application::handlers::{AuthHandler, UserHandler};
 use backend::modules::identity::application::ports::{
-    vault::VaultClient,
-    event_publisher::TransactionalEventPublisher,
+    event_publisher::TransactionalEventPublisher, vault::VaultClient,
+};
+use backend::modules::identity::infrastructure::api::routes::auth_middleware;
+use backend::modules::identity::infrastructure::messaging::{
+    ModuleStreamConfig, MultiModuleOutboxPublisher, MultiModuleOutboxPublisherConfig,
 };
 use backend::modules::identity::infrastructure::{
-    Argon2PasswordHasher, SqlxSessionRepository, SqlxUserRepository,
-    OpenBaoClient, UnitOfWorkFactory,
-};
-use backend::modules::identity::infrastructure::messaging::{
-    MultiModuleOutboxPublisher, MultiModuleOutboxPublisherConfig, ModuleStreamConfig,
+    Argon2PasswordHasher, OpenBaoClient, SqlxSessionRepository, SqlxUserRepository,
+    UnitOfWorkFactory,
 };
 
 #[cfg(feature = "llm-vision")]
-use backend::modules::billing::application::handlers::{BillCommandHandler, BillQueryHandler, BillTypeHandler};
+use backend::modules::billing::application::handlers::{
+    BillCommandHandler, BillQueryHandler, BillTypeHandler,
+};
 #[cfg(feature = "llm-vision")]
 use backend::modules::billing::infrastructure::{
-    SqlxBillRepository, BillingUnitOfWorkFactory,
-    TesseractOcrService, NemotronVisionClientImpl, ValkeyOcrCache,
-    EnhancedOcrServiceImpl, EnhancedOcrConfig,
-    ValkeyEventPublisher,
-    TransactionalEventPublisher as BillingTransactionalEventPublisher,
-    billing_routes,
+    BillingUnitOfWorkFactory, EnhancedOcrConfig, EnhancedOcrServiceImpl, NemotronVisionClientImpl,
+    SqlxBillRepository, TesseractOcrService,
+    TransactionalEventPublisher as BillingTransactionalEventPublisher, ValkeyEventPublisher,
+    ValkeyOcrCache, billing_routes,
 };
 
 use backend::modules::household::infrastructure::{
-    SqlxHouseholdRepository,
-    ValkeyEventPublisher as HouseholdEventPublisher,
-    TransactionalEventPublisher as HouseholdTransactionalEventPublisher,
-    household_routes,
+    SqlxHouseholdRepository, TransactionalEventPublisher as HouseholdTransactionalEventPublisher,
+    ValkeyEventPublisher as HouseholdEventPublisher, household_routes,
 };
 
 use redis::aio::ConnectionManager;
@@ -124,15 +123,17 @@ async fn run() -> anyhow::Result<()> {
 
     let user_repo = Arc::new(SqlxUserRepository::new(pg_pool.clone()));
     let session_repo = Arc::new(SqlxSessionRepository::new(pg_pool.clone()));
-    
+
     // Create transactional event publisher for outbox pattern
     let transactional_publisher = Arc::new(
-        backend::modules::identity::infrastructure::messaging::TransactionalEventPublisher::new(pg_pool.clone())
+        backend::modules::identity::infrastructure::messaging::TransactionalEventPublisher::new(
+            pg_pool.clone(),
+        ),
     ) as Arc<dyn TransactionalEventPublisher>;
-    
+
     // Create UnitOfWork factory
     let uow_factory = Arc::new(UnitOfWorkFactory::new(pg_pool.clone()));
-    
+
     let hasher = Arc::new(Argon2PasswordHasher::new());
 
     let auth_handler = Arc::new(AuthHandler::new(
@@ -165,7 +166,8 @@ async fn run() -> anyhow::Result<()> {
                 stream_name: "billing:events".to_string(),
             },
         ],
-    ).with_config(MultiModuleOutboxPublisherConfig {
+    )
+    .with_config(MultiModuleOutboxPublisherConfig {
         poll_interval: StdDuration::from_secs(1),
         batch_size: 100,
         max_attempts: 10,
@@ -178,33 +180,37 @@ async fn run() -> anyhow::Result<()> {
 
     // Create main router
     let mut app = Router::new()
-        .nest("/auth", backend::modules::identity::infrastructure::auth_routes(
-            auth_handler.clone(),
-            user_handler.clone(),
-            uow_factory.clone(),
-            paseto_keys.clone(),
-        ))
-        .nest("/users", backend::modules::identity::infrastructure::user_routes(
-            user_handler.clone(),
-            uow_factory,
-            paseto_keys.clone(),
-        ));
+        .nest(
+            "/auth",
+            backend::modules::identity::infrastructure::auth_routes(
+                auth_handler.clone(),
+                user_handler.clone(),
+                uow_factory.clone(),
+                paseto_keys.clone(),
+            ),
+        )
+        .nest(
+            "/users",
+            backend::modules::identity::infrastructure::user_routes(
+                user_handler.clone(),
+                uow_factory,
+                paseto_keys.clone(),
+            ),
+        );
 
     // ===== HOUSEHOLD MODULE =====
     info!("Initializing Household module...");
     let household_repo = Arc::new(SqlxHouseholdRepository::new(pg_pool.clone()));
-    
+
     // Household Event Publisher (for non-transactional publishing)
-    let household_event_publisher = Arc::new(HouseholdEventPublisher::new(
-        &valkey_url,
-        "household:events".to_string(),
-        3,
-        100,
-    ).await?);
-    
+    let household_event_publisher = Arc::new(
+        HouseholdEventPublisher::new(&valkey_url, "household:events".to_string(), 3, 100).await?,
+    );
+
     // Household Transactional Event Publisher (for outbox pattern within transactions)
-    let household_transactional_publisher = Arc::new(HouseholdTransactionalEventPublisher::new(pg_pool.clone()));
-    
+    let household_transactional_publisher =
+        Arc::new(HouseholdTransactionalEventPublisher::new(pg_pool.clone()));
+
     let household_handler = Arc::new(HouseholdHandler::new(
         household_repo.clone(),
         household_repo.clone(), // MemberRepository
@@ -226,10 +232,10 @@ async fn run() -> anyhow::Result<()> {
     #[cfg(feature = "llm-vision")]
     {
         info!("Initializing Billing module...");
-        
+
         // Load billing config (llm-vision implies the `config` feature)
         let billing_config = Settings::new()?.billing;
-        
+
         // OCR Services
         let tesseract = Arc::new(TesseractOcrService::new());
         let nemotron = Arc::new(NemotronVisionClientImpl::new(
@@ -238,7 +244,7 @@ async fn run() -> anyhow::Result<()> {
             billing_config.llm_vision.model,
         ));
         let cache = Arc::new(ValkeyOcrCache::new(&valkey_url).await?);
-        
+
         let enhanced_ocr_config = EnhancedOcrConfig {
             confidence_threshold: billing_config.llm_vision.confidence_threshold,
             ocr_weight: billing_config.llm_vision.ocr_weight,
@@ -255,18 +261,16 @@ async fn run() -> anyhow::Result<()> {
             enhanced_ocr_config.nemotron_weight,
             enhanced_ocr_config.auto_create_threshold,
         ));
-        
+
         // Billing Event Publisher (for non-transactional publishing)
-        let billing_event_publisher = Arc::new(ValkeyEventPublisher::new(
-            &valkey_url,
-            "billing:events".to_string(),
-            3,
-            100,
-        ).await?);
-        
+        let billing_event_publisher = Arc::new(
+            ValkeyEventPublisher::new(&valkey_url, "billing:events".to_string(), 3, 100).await?,
+        );
+
         // Billing Transactional Event Publisher (for outbox pattern within transactions)
-        let billing_transactional_publisher = Arc::new(BillingTransactionalEventPublisher::new(pg_pool.clone()));
-        
+        let billing_transactional_publisher =
+            Arc::new(BillingTransactionalEventPublisher::new(pg_pool.clone()));
+
         // Repositories
         let bill_repo = Arc::new(SqlxBillRepository::new(pg_pool.clone()));
         let billing_uow_factory = Arc::new(BillingUnitOfWorkFactory::new(pg_pool.clone()));
@@ -281,28 +285,31 @@ async fn run() -> anyhow::Result<()> {
             billing_transactional_publisher.clone(),
             enhanced_ocr.clone(),
         ));
-        
+
         let bill_query_handler = Arc::new(BillQueryHandler::new(
             bill_repo.clone(),
             bill_repo.clone(), // BillTypeRepository
             household_repo.clone(),
             household_repo.clone(), // MemberRepository
         ));
-        
+
         let bill_type_handler = Arc::new(BillTypeHandler::new(
             bill_repo.clone(), // BillTypeRepository
             billing_event_publisher.clone(),
             billing_transactional_publisher.clone(),
         ));
-        
+
         // Add billing routes with concrete types
-        app = app.nest("/api/v1", billing_routes(
-            bill_command_handler,
-            bill_query_handler,
-            bill_type_handler,
-            billing_uow_factory,
-            paseto_keys.clone(),
-        ));
+        app = app.nest(
+            "/api/v1",
+            billing_routes(
+                bill_command_handler,
+                bill_query_handler,
+                bill_type_handler,
+                billing_uow_factory,
+                paseto_keys.clone(),
+            ),
+        );
         info!("Billing module initialized");
     }
 
@@ -312,11 +319,11 @@ async fn run() -> anyhow::Result<()> {
         let trace_layer = TraceLayer::new_for_http()
             .make_span_with(DefaultMakeSpan::new().include_headers(true))
             .on_response(DefaultOnResponse::new().level(Level::INFO));
-        
+
         // Create a separate connection manager for health checks
         let health_valkey_client = redis::Client::open(valkey_url.clone())?;
         let health_valkey = redis::aio::ConnectionManager::new(health_valkey_client).await?;
-        
+
         app = app
             .merge(health_routes(
                 Arc::new(pg_pool.clone()),
@@ -329,9 +336,9 @@ async fn run() -> anyhow::Result<()> {
 
     #[cfg(feature = "api-docs")]
     {
-        use utoipa::OpenApi;
         use axum::routing::get;
-        
+        use utoipa::OpenApi;
+
         #[derive(OpenApi)]
         #[openapi(
             paths(
@@ -379,21 +386,22 @@ async fn run() -> anyhow::Result<()> {
         struct ApiDoc;
 
         let openapi = ApiDoc::openapi();
-        
+
         // Serve OpenAPI JSON at /api-docs/openapi.json
-        app = app.route("/api-docs/openapi.json", get(move || async move {
-            axum::Json(openapi.clone())
-        }));
-        
+        app = app.route(
+            "/api-docs/openapi.json",
+            get(move || async move { axum::Json(openapi.clone()) }),
+        );
+
         // Note: Swagger UI integration requires utoipa-swagger-ui with proper axum support
         // For now, just serve the OpenAPI JSON spec
     }
 
     let listener = TcpListener::bind(&server_addr).await?;
     info!("Server listening on http://{}", server_addr);
-    
+
     let server = axum::serve(listener, app);
-    
+
     // Graceful shutdown
     tokio::select! {
         result = server => {
@@ -418,7 +426,8 @@ fn get_database_url() -> String {
 
 #[cfg(not(feature = "config"))]
 fn get_database_url() -> String {
-    std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://postgres:postgres@127.0.0.1:5432/postgres".to_string())
+    std::env::var("DATABASE_URL")
+        .unwrap_or_else(|_| "postgres://postgres:postgres@127.0.0.1:5432/postgres".to_string())
 }
 
 /// Maximum number of PostgreSQL connections held by the pool.

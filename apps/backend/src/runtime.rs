@@ -54,8 +54,8 @@ pub fn tune_allocator() {
     {
         // Import libc only on glibc 64-bit targets
         #[allow(unused_imports)]
-        use libc::{mallopt, M_ARENA_MAX, M_MMAP_THRESHOLD, M_TRIM_THRESHOLD};
-        
+        use libc::{M_ARENA_MAX, M_MMAP_THRESHOLD, M_TRIM_THRESHOLD, mallopt};
+
         let arena_max = std::env::var(MALLOC_ARENA_MAX_ENV)
             .ok()
             .and_then(|v| v.parse::<i32>().ok())
@@ -117,5 +117,9 @@ pub fn worker_threads() -> usize {
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
         .filter(|v| *v > 0)
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4))
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+        })
 }

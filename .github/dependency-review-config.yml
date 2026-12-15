@@ -1,0 +1,18 @@
+# Dependency Review Configuration
+# https://github.com/actions/dependency-review-action
+
+fail-on-severity: moderate
+
+# Allow specific licenses (only one of allow-licenses or deny-licenses can be used)
+allow-licenses:
+  - MIT
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - ISC
+  - Unicode-DFS-2016
+  - Zlib
+
+# Allow specific vulnerable packages (with justification)
+# allow-vulnerabilities:
+#   - CVE-XXXX-XXXX

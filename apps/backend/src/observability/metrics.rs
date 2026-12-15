@@ -4,15 +4,16 @@
 
 #[cfg(feature = "observability")]
 use {
-    metrics::{counter, gauge, histogram},
-    std::time::Duration,
     lazy_static::lazy_static,
+    metrics::{counter, gauge, histogram},
     regex::Regex,
+    std::time::Duration,
 };
 
 #[cfg(feature = "observability")]
 lazy_static! {
-    static ref PATH_NORMALIZER: Regex = Regex::new(r"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap();
+    static ref PATH_NORMALIZER: Regex =
+        Regex::new(r"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap();
 }
 
 /// Initialize Prometheus metrics exporter
@@ -95,7 +96,10 @@ pub fn record_http_request(method: &str, path: &str, status: u16, duration: Dura
 #[cfg(feature = "observability")]
 pub fn record_auth_operation(operation: &str, success: bool, duration: Duration) {
     let result = if success { "success" } else { "failure" };
-    let labels = [("operation", operation.to_string()), ("result", result.to_string())];
+    let labels = [
+        ("operation", operation.to_string()),
+        ("result", result.to_string()),
+    ];
     counter!("auth_operations_total", &labels).increment(1);
     histogram!("auth_operation_duration_seconds", &labels).record(duration.as_secs_f64());
 }
@@ -103,7 +107,10 @@ pub fn record_auth_operation(operation: &str, success: bool, duration: Duration)
 #[cfg(feature = "observability")]
 pub fn record_db_query(query_type: &str, success: bool, duration: Duration) {
     let result = if success { "success" } else { "error" };
-    let labels = [("query", query_type.to_string()), ("result", result.to_string())];
+    let labels = [
+        ("query", query_type.to_string()),
+        ("result", result.to_string()),
+    ];
     counter!("db_queries_total", &labels).increment(1);
     histogram!("db_query_duration_seconds", &labels).record(duration.as_secs_f64());
 }
@@ -123,7 +130,10 @@ pub fn record_valkey_event(success: bool, retries: u32, duration: Duration) {
 #[cfg(feature = "observability")]
 pub fn record_vault_operation(operation: &str, success: bool, duration: Duration) {
     let result = if success { "success" } else { "error" };
-    let labels = [("operation", operation.to_string()), ("result", result.to_string())];
+    let labels = [
+        ("operation", operation.to_string()),
+        ("result", result.to_string()),
+    ];
     counter!("vault_operations_total", &labels).increment(1);
     histogram!("vault_operation_duration_seconds", &labels).record(duration.as_secs_f64());
 }
@@ -144,7 +154,13 @@ fn normalize_path(path: &str) -> String {
 }
 
 #[cfg(not(feature = "observability"))]
-pub fn record_http_request(_method: &str, _path: &str, _status: u16, _duration: std::time::Duration) {}
+pub fn record_http_request(
+    _method: &str,
+    _path: &str,
+    _status: u16,
+    _duration: std::time::Duration,
+) {
+}
 #[cfg(not(feature = "observability"))]
 pub fn record_auth_operation(_operation: &str, _success: bool, _duration: std::time::Duration) {}
 #[cfg(not(feature = "observability"))]

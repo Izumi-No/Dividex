@@ -1,5 +1,5 @@
-use crate::modules::billing::domain::services::{OcrService, OcrError};
-use crate::modules::billing::domain::value_objects::{OcrResult, OcrItem, BillCategory};
+use crate::modules::billing::domain::services::{OcrError, OcrService};
+use crate::modules::billing::domain::value_objects::{BillCategory, OcrItem, OcrResult};
 use crate::modules::household::domain::value_objects::Money;
 use async_trait::async_trait;
 use rust_decimal::Decimal;
@@ -33,11 +33,19 @@ impl Default for TesseractOcrService {
 impl OcrService for TesseractOcrService {
     async fn process_image(&self, image_bytes: &[u8]) -> Result<OcrResult, OcrError> {
         // 1. Save temp file
-        let mut temp_file = NamedTempFile::new().map_err(|e| OcrError::ProcessingFailed(e.to_string()))?;
-        temp_file.write_all(image_bytes).map_err(|e| OcrError::ProcessingFailed(e.to_string()))?;
-        temp_file.flush().map_err(|e| OcrError::ProcessingFailed(e.to_string()))?;
+        let mut temp_file =
+            NamedTempFile::new().map_err(|e| OcrError::ProcessingFailed(e.to_string()))?;
+        temp_file
+            .write_all(image_bytes)
+            .map_err(|e| OcrError::ProcessingFailed(e.to_string()))?;
+        temp_file
+            .flush()
+            .map_err(|e| OcrError::ProcessingFailed(e.to_string()))?;
 
-        let temp_path = temp_file.path().to_str().ok_or_else(|| OcrError::ProcessingFailed("Invalid path".to_string()))?;
+        let temp_path = temp_file
+            .path()
+            .to_str()
+            .ok_or_else(|| OcrError::ProcessingFailed("Invalid path".to_string()))?;
 
         // 2. Run tesseract with Portuguese language
         let output = Command::new("tesseract")
@@ -47,7 +55,10 @@ impl OcrService for TesseractOcrService {
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(OcrError::ProcessingFailed(format!("Tesseract error: {}", stderr)));
+            return Err(OcrError::ProcessingFailed(format!(
+                "Tesseract error: {}",
+                stderr
+            )));
         }
 
         let text = String::from_utf8_lossy(&output.stdout).to_string();
@@ -61,27 +72,34 @@ impl OcrService for TesseractOcrService {
     async fn process_pdf(&self, _pdf_bytes: &[u8]) -> Result<OcrResult, OcrError> {
         // Convert PDF to images first, then process
         // For simplicity, we'll just return an error for now
-        Err(OcrError::UnsupportedFormat("PDF processing not yet implemented".to_string()))
+        Err(OcrError::UnsupportedFormat(
+            "PDF processing not yet implemented".to_string(),
+        ))
     }
 
     fn supported_formats(&self) -> Vec<String> {
-        vec!["image/png".to_string(), "image/jpeg".to_string(), "image/tiff".to_string()]
+        vec![
+            "image/png".to_string(),
+            "image/jpeg".to_string(),
+            "image/tiff".to_string(),
+        ]
     }
 }
 
 impl TesseractOcrService {
     fn parse_ocr_text(&self, text: &str) -> OcrResult {
         let lines: Vec<&str> = text.lines().collect();
-        
+
         let mut result = OcrResult::new(Money::ZERO);
         result.confidence = 0.7; // Default confidence for Tesseract
 
         // Simple pattern matching for Brazilian notas fiscais
         for line in &lines {
             let line = line.trim();
-            
+
             // Try to extract CNPJ
-            if line.contains("CNPJ") && result.document_number.is_none()
+            if line.contains("CNPJ")
+                && result.document_number.is_none()
                 && let Some(cnpj) = self.extract_cnpj(line)
             {
                 result.document_number = Some(cnpj);
@@ -175,29 +193,52 @@ impl TesseractOcrService {
 
     fn parse_money(&self, s: &str) -> Result<Money, ()> {
         let cleaned = s.replace('.', "").replace(',', ".");
-        cleaned.parse::<f64>()
+        cleaned
+            .parse::<f64>()
             .map(|f| Money::from_reais(rust_decimal::Decimal::try_from(f).unwrap()).unwrap())
             .map_err(|_| ())
     }
 
     fn detect_category(&self, merchant: &str) -> BillCategory {
         let merchant_lower = merchant.to_lowercase();
-        
-        if merchant_lower.contains("água") || merchant_lower.contains("saneamento") || merchant_lower.contains("corsan") {
+
+        if merchant_lower.contains("água")
+            || merchant_lower.contains("saneamento")
+            || merchant_lower.contains("corsan")
+        {
             BillCategory::UtilityWater
-        } else if merchant_lower.contains("energia") || merchant_lower.contains("light") || merchant_lower.contains("copel") || merchant_lower.contains("cemig") {
+        } else if merchant_lower.contains("energia")
+            || merchant_lower.contains("light")
+            || merchant_lower.contains("copel")
+            || merchant_lower.contains("cemig")
+        {
             BillCategory::UtilityElectricity
-        } else if merchant_lower.contains("gás") || merchant_lower.contains("gas") || merchant_lower.contains("comgás") || merchant_lower.contains("naturgy") {
+        } else if merchant_lower.contains("gás")
+            || merchant_lower.contains("gas")
+            || merchant_lower.contains("comgás")
+            || merchant_lower.contains("naturgy")
+        {
             BillCategory::UtilityPipedGas
-        } else if merchant_lower.contains("mercad") || merchant_lower.contains("supermercad") || merchant_lower.contains("atacad") {
+        } else if merchant_lower.contains("mercad")
+            || merchant_lower.contains("supermercad")
+            || merchant_lower.contains("atacad")
+        {
             BillCategory::Market
-        } else if merchant_lower.contains("posto") || merchant_lower.contains("combust") || merchant_lower.contains("shell") || merchant_lower.contains("petrobras") || merchant_lower.contains("ibr") {
+        } else if merchant_lower.contains("posto")
+            || merchant_lower.contains("combust")
+            || merchant_lower.contains("shell")
+            || merchant_lower.contains("petrobras")
+            || merchant_lower.contains("ibr")
+        {
             BillCategory::Fuel
         } else if merchant_lower.contains("farmácia") || merchant_lower.contains("droga") {
             BillCategory::Provisions
         } else if merchant_lower.contains("iptu") || merchant_lower.contains("prefeitura") {
             BillCategory::TaxIPTU
-        } else if merchant_lower.contains("botijão") || merchant_lower.contains("botijao") || merchant_lower.contains("gás 13") {
+        } else if merchant_lower.contains("botijão")
+            || merchant_lower.contains("botijao")
+            || merchant_lower.contains("gás 13")
+        {
             BillCategory::GasCanister
         } else {
             BillCategory::Other
@@ -208,11 +249,26 @@ impl TesseractOcrService {
         let mut score = 0.0;
         let mut factors = 0;
 
-        if result.document_number.is_some() { score += 1.0; factors += 1; }
-        if result.merchant_name.is_some() { score += 1.0; factors += 1; }
-        if result.total_amount != Money::ZERO { score += 1.0; factors += 1; }
-        if !result.items.is_empty() { score += 1.0; factors += 1; }
-        if result.category_hint.is_some() { score += 1.0; factors += 1; }
+        if result.document_number.is_some() {
+            score += 1.0;
+            factors += 1;
+        }
+        if result.merchant_name.is_some() {
+            score += 1.0;
+            factors += 1;
+        }
+        if result.total_amount != Money::ZERO {
+            score += 1.0;
+            factors += 1;
+        }
+        if !result.items.is_empty() {
+            score += 1.0;
+            factors += 1;
+        }
+        if result.category_hint.is_some() {
+            score += 1.0;
+            factors += 1;
+        }
 
         if factors > 0 {
             (score / factors as f32).min(1.0)

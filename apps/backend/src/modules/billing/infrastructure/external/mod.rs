@@ -1,5 +1,5 @@
-pub mod ocr;
 pub mod enhanced_ocr;
+pub mod ocr;
 
-pub use ocr::{TesseractOcrService, NemotronVisionClientImpl, ValkeyOcrCache};
-pub use enhanced_ocr::{EnhancedOcrServiceImpl, EnhancedOcrConfig};
+pub use enhanced_ocr::{EnhancedOcrConfig, EnhancedOcrServiceImpl};
+pub use ocr::{NemotronVisionClientImpl, TesseractOcrService, ValkeyOcrCache};

@@ -1,6 +1,6 @@
+use crate::modules::household::application::errors::ApplicationError;
 use crate::modules::household::domain::value_objects::{HouseholdId, MemberId, Weight};
 use crate::modules::identity::domain::value_objects::UserId;
-use crate::modules::household::application::errors::ApplicationError;
 
 #[derive(Debug, Clone)]
 pub struct UpdateMemberWeightCommand {

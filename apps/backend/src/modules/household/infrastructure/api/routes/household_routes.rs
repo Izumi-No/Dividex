@@ -1,22 +1,24 @@
-use crate::modules::household::application::dtos::input::{
-    CreateHouseholdInput, AddMemberInput,
-    UpdateMemberWeightInput, UpdateHouseholdNameInput, ListHouseholdsQuery,
-};
-use crate::modules::household::application::handlers::HouseholdHandler;
-use crate::modules::household::application::ports::{HouseholdRepository, EventPublisher, TransactionalEventPublisher};
-use crate::modules::household::application::errors::ApplicationError;
 use crate::modules::household::application::commands::{
     AddMemberCommand, RemoveMemberCommand, UpdateMemberWeightCommand,
+};
+use crate::modules::household::application::dtos::input::{
+    AddMemberInput, CreateHouseholdInput, ListHouseholdsQuery, UpdateHouseholdNameInput,
+    UpdateMemberWeightInput,
+};
+use crate::modules::household::application::errors::ApplicationError;
+use crate::modules::household::application::handlers::HouseholdHandler;
+use crate::modules::household::application::ports::{
+    EventPublisher, HouseholdRepository, TransactionalEventPublisher,
 };
 use crate::modules::household::domain::value_objects::{HouseholdId, MemberId};
 use crate::modules::identity::application::handlers::AccessTokenClaims;
 use crate::modules::identity::domain::value_objects::UserId;
 use axum::{
+    Router,
     extract::{Extension, Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Json},
     routing::{delete, get, post},
-    Router,
 };
 use garde::Validate;
 use std::sync::Arc;
@@ -34,7 +36,10 @@ where
         .route("/me", get(get_my_household))
         .route("/{id}", get(get_household).put(update_household_name))
         .route("/{id}/members", post(add_member))
-        .route("/{id}/members/{member_id}", delete(remove_member).put(update_member_weight))
+        .route(
+            "/{id}/members/{member_id}",
+            delete(remove_member).put(update_member_weight),
+        )
 }
 
 #[cfg_attr(feature = "api-docs", utoipa::path(
@@ -61,10 +66,10 @@ where
 {
     input.validate(&())?;
     let user_id = claims.user_id;
-    let cmd = crate::modules::household::application::commands::CreateHouseholdCommand::try_from_input(
-        input.name,
-        user_id,
-    )?;
+    let cmd =
+        crate::modules::household::application::commands::CreateHouseholdCommand::try_from_input(
+            input.name, user_id,
+        )?;
     let household = handler.create_household(cmd).await?;
     Ok((StatusCode::CREATED, Json(household)))
 }
@@ -207,7 +212,7 @@ where
     let household_id = HouseholdId::from(id);
     let user_id = claims.user_id;
     let new_user_id = UserId::from(input.user_id);
-    
+
     let cmd = AddMemberCommand::try_from_input(
         household_id,
         new_user_id,

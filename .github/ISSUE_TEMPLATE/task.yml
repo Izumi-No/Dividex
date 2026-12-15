@@ -1,0 +1,47 @@
+name: Task/Chore
+description: Create a task, chore, or maintenance item
+title: "[TASK] "
+labels: ["task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for maintenance, refactoring, dependency updates, or other non-feature work.
+  - type: textarea
+    id: description
+    attributes:
+      label: Task Description
+      description: What needs to be done?
+      placeholder: Describe the task...
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: Why is this task needed?
+      placeholder: Explain the motivation...
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module/Area
+      options:
+        - identity
+        - household
+        - billing
+        - iot
+        - config
+        - observability
+        - ci
+        - docs
+        - deps
+        - other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: This is a well-defined, scoped task
+          required: true

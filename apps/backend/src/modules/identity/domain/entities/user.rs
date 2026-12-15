@@ -27,7 +27,11 @@ impl User {
             updated_at: now,
             pending_events: Vec::new(),
         };
-        user.record_event(DomainEvent::UserRegistered { user_id: id, email, role });
+        user.record_event(DomainEvent::UserRegistered {
+            user_id: id,
+            email,
+            role,
+        });
         user
     }
 
@@ -116,8 +120,8 @@ impl User {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::value_objects::{PasswordHash, Role};
+    use super::*;
 
     #[test]
     fn cannot_demote_or_remove_last_admin() {
@@ -171,7 +175,13 @@ mod tests {
         user.demote_to_member(2).unwrap();
         let events = user.take_events();
         assert_eq!(events.len(), 1);
-        matches!(events[0], DomainEvent::UserDemoted { old_role: Role::Admin, .. });
+        matches!(
+            events[0],
+            DomainEvent::UserDemoted {
+                old_role: Role::Admin,
+                ..
+            }
+        );
     }
 
     #[test]

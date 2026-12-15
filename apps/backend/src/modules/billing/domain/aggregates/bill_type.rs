@@ -1,6 +1,8 @@
-use crate::modules::billing::domain::value_objects::{BillCategory, SplitMethod, ItemCategory, BillTypeId, BillItemId};
-use crate::modules::billing::domain::events::DomainEvent;
 use crate::modules::billing::domain::errors::BillingError;
+use crate::modules::billing::domain::events::DomainEvent;
+use crate::modules::billing::domain::value_objects::{
+    BillCategory, BillItemId, BillTypeId, ItemCategory, SplitMethod,
+};
 use crate::modules::household::domain::value_objects::{HouseholdId, MemberId, Money};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -39,8 +41,6 @@ impl std::str::FromStr for RecurrenceFrequency {
     }
 }
 
-
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecurrenceRule {
     pub frequency: RecurrenceFrequency,
@@ -74,12 +74,24 @@ impl BillTypeItem {
         }
     }
 
-    pub fn description(&self) -> &str { &self.description }
-    pub fn quantity(&self) -> Decimal { self.quantity }
-    pub fn unit_price(&self) -> Money { self.unit_price }
-    pub fn category(&self) -> Option<ItemCategory> { self.category }
-    pub fn split_method(&self) -> SplitMethod { self.split_method }
-    pub fn id(&self) -> BillItemId { BillItemId::nil() }
+    pub fn description(&self) -> &str {
+        &self.description
+    }
+    pub fn quantity(&self) -> Decimal {
+        self.quantity
+    }
+    pub fn unit_price(&self) -> Money {
+        self.unit_price
+    }
+    pub fn category(&self) -> Option<ItemCategory> {
+        self.category
+    }
+    pub fn split_method(&self) -> SplitMethod {
+        self.split_method
+    }
+    pub fn id(&self) -> BillItemId {
+        BillItemId::nil()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -164,7 +176,12 @@ impl BillType {
         }
     }
 
-    pub fn update_config(&mut self, name: String, category: BillCategory, recurrence: Option<RecurrenceRule>) {
+    pub fn update_config(
+        &mut self,
+        name: String,
+        category: BillCategory,
+        recurrence: Option<RecurrenceRule>,
+    ) {
         self.name = name;
         self.category = category;
         self.default_split_method = category.default_split_method();
@@ -185,14 +202,34 @@ impl BillType {
         self.events.push(event);
     }
 
-    pub fn id(&self) -> BillTypeId { self.id }
-    pub fn household_id(&self) -> HouseholdId { self.household_id }
-    pub fn name(&self) -> &str { &self.name }
-    pub fn category(&self) -> BillCategory { self.category }
-    pub fn default_split_method(&self) -> SplitMethod { self.default_split_method }
-    pub fn recurrence(&self) -> Option<&RecurrenceRule> { self.recurrence.as_ref() }
-    pub fn default_items(&self) -> &[BillTypeItem] { &self.default_items }
-    pub fn is_active(&self) -> bool { self.is_active }
-    pub fn created_at(&self) -> OffsetDateTime { self.created_at }
-    pub fn updated_at(&self) -> OffsetDateTime { self.updated_at }
+    pub fn id(&self) -> BillTypeId {
+        self.id
+    }
+    pub fn household_id(&self) -> HouseholdId {
+        self.household_id
+    }
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+    pub fn category(&self) -> BillCategory {
+        self.category
+    }
+    pub fn default_split_method(&self) -> SplitMethod {
+        self.default_split_method
+    }
+    pub fn recurrence(&self) -> Option<&RecurrenceRule> {
+        self.recurrence.as_ref()
+    }
+    pub fn default_items(&self) -> &[BillTypeItem] {
+        &self.default_items
+    }
+    pub fn is_active(&self) -> bool {
+        self.is_active
+    }
+    pub fn created_at(&self) -> OffsetDateTime {
+        self.created_at
+    }
+    pub fn updated_at(&self) -> OffsetDateTime {
+        self.updated_at
+    }
 }

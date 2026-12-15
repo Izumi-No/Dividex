@@ -47,7 +47,11 @@ impl From<&Household> for HouseholdDetailView {
             created_by: household.created_by().into(),
             created_at: household.created_at(),
             updated_at: household.updated_at(),
-            members: household.active_members().iter().map(|m| MemberView::from(*m)).collect(),
+            members: household
+                .active_members()
+                .iter()
+                .map(|m| MemberView::from(*m))
+                .collect(),
         }
     }
 }

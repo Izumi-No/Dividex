@@ -1,4 +1,4 @@
-name: CI Pipeline
+name: CI
 
 on:
   push:
@@ -11,295 +11,73 @@ env:
   RUSTFLAGS: "-D warnings"
 
 jobs:
-  # ===========================================
-  # Unit Tests (fast, no external dependencies)
-  # ===========================================
+  fmt:
+    name: Format Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: clippy-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
         with:
-          components: rustfmt, clippy
-      
-      - name: Cache cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            apps/backend/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-      
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-      
-      - name: Run clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-      
+          key: unit-tests-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
       - name: Run unit tests
-        run: cargo test --lib --workspace --all-features
-      
-      - name: Run unit tests (no default features)
-        run: cargo test --lib --workspace --no-default-features
-      
-      - name: Coverage
-        run: |
-          cargo install cargo-tarpaulin --version 0.32 --locked
-          cargo tarpaulin --workspace --all-features --out Xml --fail-under 95
-        env:
-          RUSTFLAGS: "-Cinstrument-coverage"
-      
-      - name: Upload coverage
-        uses: codecov/codecov-action@v4
-        with:
-          files: ./cobertura.xml
-          fail_ci_if_error: true
+        run: cargo test --lib --workspace --features full -- --test-threads=4
 
-  # ===========================================
-  # Integration Tests (with testcontainers)
-  # ===========================================
-  integration-tests:
-    name: Integration Tests
+  check:
+    name: Cargo Check
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports: [5432:5432]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      valkey:
-        image: valkey/valkey:9.2.2-alpine
-        ports: [6379:6379]
-        options: >-
-          --health-cmd "valkey-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      openbao:
-        image: openbao/openbao:2.7.3
-        env:
-          BAO_DEV_ROOT_TOKEN_ID: root
-          BAO_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
-        ports: [8200:8200]
-        options: >-
-          --health-cmd "curl -f http://localhost:8200/v1/sys/health"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      
-      - name: Cache cargo
-        uses: actions/cache@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            apps/backend/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-      
-      - name: Run integration tests
-        env:
-          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-          VALKEY_URL: redis://:valkey@localhost:6379
-          VAULT_ADDR: http://localhost:8200
-          VAULT_TOKEN: root
-          VAULT_MOUNT_PATH: secret
-          VAULT_SECRET_PATH: identity/paseto-keys
-          OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4317
-          OTEL_TRACE_SAMPLE_RATE: "1.0"
-        run: cargo test --test integration --features full -- --test-threads=4
+          key: check-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
+      - name: Check workspace
+        run: cargo check --workspace --features full
 
-  # ===========================================
-  # Contract Tests (OpenAPI validation)
-  # ===========================================
-  contract-tests:
-    name: Contract Tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      
-      - name: Cache cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            apps/backend/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      
-      - name: Generate OpenAPI spec
-        run: cargo test --test contract --features api-docs
-      
-      - name: Validate OpenAPI spec
-        run: |
-          # Check if spec can be parsed
-          cargo run --features api-docs --bin openapi-generator 2>/dev/null || true
-      
-      - name: Lint with Redocly
-        run: |
-          npx @redocly/openapi-cli@latest lint openapi.json || true
-
-  # ===========================================
-  # Build Verification
-  # ===========================================
-  build:
-    name: Build (all feature combinations)
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        features: [
-          "",                    # default
-          "observability",
-          "api-docs",
-          "config",
-          "full",
-          "observability,api-docs",
-          "observability,config",
-        ]
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      
-      - name: Cache cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            apps/backend/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}-${{ matrix.features }}
-      
-      - name: Build with features
-        if: matrix.features != ''
-        run: cargo build --workspace --features "${{ matrix.features }}"
-      
-      - name: Build default
-        if: matrix.features == ''
-        run: cargo build --workspace
-      
-      - name: Build release
-        run: cargo build --workspace --release --features "${{ matrix.features }}"
-
-  # ===========================================
-  # Load Tests (only on PR to main)
-  # ===========================================
-  load-tests:
-    name: Load Tests
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports: [5432:5432]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      valkey:
-        image: valkey/valkey:9.2.2-alpine
-        ports: [6379:6379]
-        options: >-
-          --health-cmd "valkey-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      openbao:
-        image: openbao/openbao:2.7.3
-        env:
-          BAO_DEV_ROOT_TOKEN_ID: root
-          BAO_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
-        ports: [8200:8200]
-        options: >-
-          --health-cmd "curl -f http://localhost:8200/v1/sys/health"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Start application
-        run: |
-          cd apps/backend
-          DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres \
-          VALKEY_URL=redis://:valkey@localhost:6379 \
-          VAULT_ADDR=http://localhost:8200 \
-          VAULT_TOKEN=root \
-          VAULT_MOUNT_PATH=secret \
-          VAULT_SECRET_PATH=identity/paseto-keys \
-          cargo run --features full &
-          sleep 10
-      
-      - name: Run k6 baseline test
-        uses: grafana/k6-action@v0.2
-        with:
-          filename: tests/load/baseline.js
-          env: BASE_URL=http://localhost:3000
-      
-      - name: Run k6 spike test
-        uses: grafana/k6-action@v0.2
-        with:
-          filename: tests/load/spike.js
-          env: BASE_URL=http://localhost:3000
-      
-      - name: Run k6 token rotation test
-        uses: grafana/k6-action@v0.2
-        with:
-          filename: tests/load/token_rotation.js
-          env: BASE_URL=http://localhost:3000
-
-  # ===========================================
-  # Dependency Audit
-  # ===========================================
-  audit:
-    name: Security Audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      
-      - name: Cargo audit
-        run: |
-          cargo install cargo-audit --locked
-          cargo audit --workspace
-      
-      - name: Cargo deny
-        run: |
-          cargo install cargo-deny --locked
-          cargo deny check --all-features
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true

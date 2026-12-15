@@ -1,14 +1,17 @@
 use crate::modules::billing::application::commands::{
-    CreateBillCommand, CreateBillFromOCRCommand, ConfirmBillCommand,
-    SettleBillCommand, UpdateBillSplitsCommand,
+    ConfirmBillCommand, CreateBillCommand, CreateBillFromOCRCommand, SettleBillCommand,
+    UpdateBillSplitsCommand,
 };
 use crate::modules::billing::application::dtos::output::BillView;
-use crate::modules::billing::domain::repositories::{UserBalanceDto, CategorySpendingDto};
 use crate::modules::billing::application::errors::ApplicationError;
-use crate::modules::billing::application::ports::{BillRepository, BillTypeRepository, HouseholdRepository, MemberRepository, EventPublisher, TransactionalEventPublisher, OcrService, UnitOfWork};
+use crate::modules::billing::application::ports::{
+    BillRepository, BillTypeRepository, EventPublisher, HouseholdRepository, MemberRepository,
+    OcrService, TransactionalEventPublisher, UnitOfWork,
+};
 use crate::modules::billing::domain::aggregates::Bill;
+use crate::modules::billing::domain::repositories::{CategorySpendingDto, UserBalanceDto};
 use crate::modules::billing::domain::services::SplitCalculator;
-use crate::modules::billing::domain::value_objects::{BlameInfo, BillId, BillTypeId};
+use crate::modules::billing::domain::value_objects::{BillId, BillTypeId, BlameInfo};
 use crate::modules::household::domain::value_objects::{HouseholdId, MemberId};
 
 /// Trait for BillCommandHandler to enable trait objects
@@ -31,17 +34,43 @@ pub trait BillCommandHandlerTrait: Send + Sync {
     fn ocr_service(&self) -> &Self::OcrSvc;
 
     async fn create_bill(&self, cmd: CreateBillCommand) -> Result<BillView, ApplicationError>;
-    async fn create_bill_from_ocr(&self, cmd: CreateBillFromOCRCommand) -> Result<BillView, ApplicationError>;
+    async fn create_bill_from_ocr(
+        &self,
+        cmd: CreateBillFromOCRCommand,
+    ) -> Result<BillView, ApplicationError>;
     async fn confirm_bill(&self, cmd: ConfirmBillCommand) -> Result<(), ApplicationError>;
     async fn settle_bill(&self, cmd: SettleBillCommand) -> Result<(), ApplicationError>;
-    async fn update_bill_splits(&self, cmd: UpdateBillSplitsCommand) -> Result<(), ApplicationError>;
-    
+    async fn update_bill_splits(
+        &self,
+        cmd: UpdateBillSplitsCommand,
+    ) -> Result<(), ApplicationError>;
+
     // UnitOfWork-based methods for outbox pattern
-    async fn create_bill_with_uow(&self, cmd: CreateBillCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<BillView, ApplicationError>;
-    async fn create_bill_from_ocr_with_uow(&self, cmd: CreateBillFromOCRCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<BillView, ApplicationError>;
-    async fn confirm_bill_with_uow(&self, cmd: ConfirmBillCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<(), ApplicationError>;
-    async fn settle_bill_with_uow(&self, cmd: SettleBillCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<(), ApplicationError>;
-    async fn update_bill_splits_with_uow(&self, cmd: UpdateBillSplitsCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<(), ApplicationError>;
+    async fn create_bill_with_uow(
+        &self,
+        cmd: CreateBillCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<BillView, ApplicationError>;
+    async fn create_bill_from_ocr_with_uow(
+        &self,
+        cmd: CreateBillFromOCRCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<BillView, ApplicationError>;
+    async fn confirm_bill_with_uow(
+        &self,
+        cmd: ConfirmBillCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<(), ApplicationError>;
+    async fn settle_bill_with_uow(
+        &self,
+        cmd: SettleBillCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<(), ApplicationError>;
+    async fn update_bill_splits_with_uow(
+        &self,
+        cmd: UpdateBillSplitsCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<(), ApplicationError>;
 }
 
 /// Trait for BillQueryHandler to enable trait objects
@@ -58,9 +87,20 @@ pub trait BillQueryHandlerTrait: Send + Sync {
     fn member_repo(&self) -> &Self::MemberRepo;
 
     async fn get_bill(&self, bill_id: BillId) -> Result<BillView, ApplicationError>;
-    async fn list_bills(&self, filter: crate::modules::billing::domain::repositories::BillFilter) -> Result<Vec<BillView>, ApplicationError>;
-    async fn get_monthly_balances(&self, household_id: HouseholdId, month: time::Date) -> Result<Vec<UserBalanceDto>, ApplicationError>;
-    async fn get_spending_by_category(&self, household_id: HouseholdId, period: crate::modules::household::domain::value_objects::Period) -> Result<Vec<CategorySpendingDto>, ApplicationError>;
+    async fn list_bills(
+        &self,
+        filter: crate::modules::billing::domain::repositories::BillFilter,
+    ) -> Result<Vec<BillView>, ApplicationError>;
+    async fn get_monthly_balances(
+        &self,
+        household_id: HouseholdId,
+        month: time::Date,
+    ) -> Result<Vec<UserBalanceDto>, ApplicationError>;
+    async fn get_spending_by_category(
+        &self,
+        household_id: HouseholdId,
+        period: crate::modules::household::domain::value_objects::Period,
+    ) -> Result<Vec<CategorySpendingDto>, ApplicationError>;
 }
 
 /// Trait for BillTypeHandler to enable trait objects
@@ -74,14 +114,34 @@ pub trait BillTypeHandlerTrait: Send + Sync {
     fn event_publisher(&self) -> &Self::EventPub;
     fn transactional_event_publisher(&self) -> &Self::TransactionalEventPub;
 
-    async fn create_bill_type(&self, cmd: crate::modules::billing::application::commands::CreateBillTypeCommand) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError>;
-    async fn get_bill_type(&self, bill_type_id: BillTypeId) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError>;
-    async fn list_bill_types(&self, household_id: HouseholdId) -> Result<Vec<crate::modules::billing::application::dtos::BillTypeView>, ApplicationError>;
-    async fn update_bill_type(&self, cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand) -> Result<(), ApplicationError>;
-    
+    async fn create_bill_type(
+        &self,
+        cmd: crate::modules::billing::application::commands::CreateBillTypeCommand,
+    ) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError>;
+    async fn get_bill_type(
+        &self,
+        bill_type_id: BillTypeId,
+    ) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError>;
+    async fn list_bill_types(
+        &self,
+        household_id: HouseholdId,
+    ) -> Result<Vec<crate::modules::billing::application::dtos::BillTypeView>, ApplicationError>;
+    async fn update_bill_type(
+        &self,
+        cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand,
+    ) -> Result<(), ApplicationError>;
+
     // UnitOfWork-based methods for outbox pattern
-    async fn create_bill_type_with_uow(&self, cmd: crate::modules::billing::application::commands::CreateBillTypeCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError>;
-    async fn update_bill_type_with_uow(&self, cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<(), ApplicationError>;
+    async fn create_bill_type_with_uow(
+        &self,
+        cmd: crate::modules::billing::application::commands::CreateBillTypeCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError>;
+    async fn update_bill_type_with_uow(
+        &self,
+        cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<(), ApplicationError>;
 }
 
 pub struct BillCommandHandler<B, BT, H, M, P, T, O>
@@ -135,7 +195,10 @@ where
 
     pub async fn create_bill(&self, cmd: CreateBillCommand) -> Result<BillView, ApplicationError> {
         // Get household for member validation and split calculation
-        let household = self.household_repo.find_by_id(&cmd.household_id).await?
+        let household = self
+            .household_repo
+            .find_by_id(&cmd.household_id)
+            .await?
             .ok_or(ApplicationError::HouseholdNotFound)?;
 
         // Create bill aggregate
@@ -154,7 +217,9 @@ where
 
         // Add items
         for item_cmd in cmd.items {
-            let split_method = item_cmd.split_method.unwrap_or(cmd.category.default_split_method());
+            let split_method = item_cmd
+                .split_method
+                .unwrap_or(cmd.category.default_split_method());
             let item = crate::modules::billing::domain::entities::BillItem::new(
                 bill.id(),
                 item_cmd.description,
@@ -170,16 +235,20 @@ where
 
         // Calculate splits if not provided
         let splits = if let Some(splits_input) = cmd.splits {
-            splits_input.into_iter().map(|s| {
-                crate::modules::billing::domain::entities::BillSplit::new(
-                    bill.id(),
-                    s.member_id,
-                    s.weight,
-                    bill.total_amount(),
-                    s.is_custom,
-                    BlameInfo::new_manual(cmd.created_by),
-                ).unwrap()
-            }).collect()
+            splits_input
+                .into_iter()
+                .map(|s| {
+                    crate::modules::billing::domain::entities::BillSplit::new(
+                        bill.id(),
+                        s.member_id,
+                        s.weight,
+                        bill.total_amount(),
+                        s.is_custom,
+                        BlameInfo::new_manual(cmd.created_by),
+                    )
+                    .unwrap()
+                })
+                .collect()
         } else {
             SplitCalculator::calculate_bill_splits(
                 bill.total_amount(),
@@ -197,8 +266,14 @@ where
         Ok(BillView::from(&bill))
     }
 
-    pub async fn create_bill_from_ocr(&self, cmd: CreateBillFromOCRCommand) -> Result<BillView, ApplicationError> {
-        let household = self.household_repo.find_by_id(&cmd.household_id).await?
+    pub async fn create_bill_from_ocr(
+        &self,
+        cmd: CreateBillFromOCRCommand,
+    ) -> Result<BillView, ApplicationError> {
+        let household = self
+            .household_repo
+            .find_by_id(&cmd.household_id)
+            .await?
             .ok_or(ApplicationError::HouseholdNotFound)?;
 
         let mut bill = Bill::create_from_ocr(
@@ -224,7 +299,10 @@ where
     }
 
     pub async fn confirm_bill(&self, cmd: ConfirmBillCommand) -> Result<(), ApplicationError> {
-        let mut bill = self.bill_repo.find_by_id(cmd.bill_id).await?
+        let mut bill = self
+            .bill_repo
+            .find_by_id(cmd.bill_id)
+            .await?
             .ok_or(ApplicationError::NotFound)?;
 
         bill.confirm(cmd.confirmed_by)?;
@@ -235,7 +313,10 @@ where
     }
 
     pub async fn settle_bill(&self, cmd: SettleBillCommand) -> Result<(), ApplicationError> {
-        let mut bill = self.bill_repo.find_by_id(cmd.bill_id).await?
+        let mut bill = self
+            .bill_repo
+            .find_by_id(cmd.bill_id)
+            .await?
             .ok_or(ApplicationError::NotFound)?;
 
         bill.settle(cmd.settled_by)?;
@@ -245,8 +326,14 @@ where
         Ok(())
     }
 
-    pub async fn update_bill_splits(&self, cmd: UpdateBillSplitsCommand) -> Result<(), ApplicationError> {
-        let mut bill = self.bill_repo.find_by_id(cmd.bill_id).await?
+    pub async fn update_bill_splits(
+        &self,
+        cmd: UpdateBillSplitsCommand,
+    ) -> Result<(), ApplicationError> {
+        let mut bill = self
+            .bill_repo
+            .find_by_id(cmd.bill_id)
+            .await?
             .ok_or(ApplicationError::NotFound)?;
 
         bill.recalculate_splits(cmd.splits, cmd.blame)?;
@@ -285,10 +372,12 @@ where
         cmd: CreateBillCommand,
         uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
     ) -> Result<BillView, ApplicationError> {
-        let household = crate::modules::household::domain::repositories::HouseholdRepository::find_by_id(
-            uow.household_repo().await,
-            &cmd.household_id,
-        ).await?
+        let household =
+            crate::modules::household::domain::repositories::HouseholdRepository::find_by_id(
+                uow.household_repo().await,
+                &cmd.household_id,
+            )
+            .await?
             .ok_or(ApplicationError::HouseholdNotFound)?;
 
         let mut bill = Bill::create_draft(
@@ -305,7 +394,9 @@ where
         )?;
 
         for item_cmd in cmd.items {
-            let split_method = item_cmd.split_method.unwrap_or(cmd.category.default_split_method());
+            let split_method = item_cmd
+                .split_method
+                .unwrap_or(cmd.category.default_split_method());
             let item = crate::modules::billing::domain::entities::BillItem::new(
                 bill.id(),
                 item_cmd.description,
@@ -320,16 +411,20 @@ where
         }
 
         let splits = if let Some(splits_input) = cmd.splits {
-            splits_input.into_iter().map(|s| {
-                crate::modules::billing::domain::entities::BillSplit::new(
-                    bill.id(),
-                    s.member_id,
-                    s.weight,
-                    bill.total_amount(),
-                    s.is_custom,
-                    BlameInfo::new_manual(cmd.created_by),
-                ).unwrap()
-            }).collect()
+            splits_input
+                .into_iter()
+                .map(|s| {
+                    crate::modules::billing::domain::entities::BillSplit::new(
+                        bill.id(),
+                        s.member_id,
+                        s.weight,
+                        bill.total_amount(),
+                        s.is_custom,
+                        BlameInfo::new_manual(cmd.created_by),
+                    )
+                    .unwrap()
+                })
+                .collect()
         } else {
             SplitCalculator::calculate_bill_splits(
                 bill.total_amount(),
@@ -343,11 +438,14 @@ where
         crate::modules::billing::domain::repositories::BillRepository::save(
             uow.bill_repo().await,
             &bill,
-        ).await?;
-        
+        )
+        .await?;
+
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.transactional_event_publisher.publish_to_outbox(tx, bill.take_events()).await?;
+            self.transactional_event_publisher
+                .publish_to_outbox(tx, bill.take_events())
+                .await?;
         }
 
         Ok(BillView::from(&bill))
@@ -358,10 +456,12 @@ where
         cmd: CreateBillFromOCRCommand,
         uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
     ) -> Result<BillView, ApplicationError> {
-        let household = crate::modules::household::domain::repositories::HouseholdRepository::find_by_id(
-            uow.household_repo().await,
-            &cmd.household_id,
-        ).await?
+        let household =
+            crate::modules::household::domain::repositories::HouseholdRepository::find_by_id(
+                uow.household_repo().await,
+                &cmd.household_id,
+            )
+            .await?
             .ok_or(ApplicationError::HouseholdNotFound)?;
 
         let mut bill = Bill::create_from_ocr(
@@ -382,11 +482,14 @@ where
         crate::modules::billing::domain::repositories::BillRepository::save(
             uow.bill_repo().await,
             &bill,
-        ).await?;
-        
+        )
+        .await?;
+
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.transactional_event_publisher.publish_to_outbox(tx, bill.take_events()).await?;
+            self.transactional_event_publisher
+                .publish_to_outbox(tx, bill.take_events())
+                .await?;
         }
 
         Ok(BillView::from(&bill))
@@ -400,18 +503,22 @@ where
         let mut bill = crate::modules::billing::domain::repositories::BillRepository::find_by_id(
             uow.bill_repo().await,
             cmd.bill_id,
-        ).await?
-            .ok_or(ApplicationError::NotFound)?;
+        )
+        .await?
+        .ok_or(ApplicationError::NotFound)?;
 
         bill.confirm(cmd.confirmed_by)?;
         crate::modules::billing::domain::repositories::BillRepository::save(
             uow.bill_repo().await,
             &bill,
-        ).await?;
-        
+        )
+        .await?;
+
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.transactional_event_publisher.publish_to_outbox(tx, bill.take_events()).await?;
+            self.transactional_event_publisher
+                .publish_to_outbox(tx, bill.take_events())
+                .await?;
         }
 
         Ok(())
@@ -425,18 +532,22 @@ where
         let mut bill = crate::modules::billing::domain::repositories::BillRepository::find_by_id(
             uow.bill_repo().await,
             cmd.bill_id,
-        ).await?
-            .ok_or(ApplicationError::NotFound)?;
+        )
+        .await?
+        .ok_or(ApplicationError::NotFound)?;
 
         bill.settle(cmd.settled_by)?;
         crate::modules::billing::domain::repositories::BillRepository::save(
             uow.bill_repo().await,
             &bill,
-        ).await?;
-        
+        )
+        .await?;
+
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.transactional_event_publisher.publish_to_outbox(tx, bill.take_events()).await?;
+            self.transactional_event_publisher
+                .publish_to_outbox(tx, bill.take_events())
+                .await?;
         }
 
         Ok(())
@@ -450,18 +561,22 @@ where
         let mut bill = crate::modules::billing::domain::repositories::BillRepository::find_by_id(
             uow.bill_repo().await,
             cmd.bill_id,
-        ).await?
-            .ok_or(ApplicationError::NotFound)?;
+        )
+        .await?
+        .ok_or(ApplicationError::NotFound)?;
 
         bill.recalculate_splits(cmd.splits, cmd.blame)?;
         crate::modules::billing::domain::repositories::BillRepository::save(
             uow.bill_repo().await,
             &bill,
-        ).await?;
-        
+        )
+        .await?;
+
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.transactional_event_publisher.publish_to_outbox(tx, bill.take_events()).await?;
+            self.transactional_event_publisher
+                .publish_to_outbox(tx, bill.take_events())
+                .await?;
         }
 
         Ok(())
@@ -508,23 +623,43 @@ where
     }
 
     pub async fn get_bill(&self, bill_id: BillId) -> Result<BillView, ApplicationError> {
-        let bill = self.bill_repo.find_by_id(bill_id).await?
+        let bill = self
+            .bill_repo
+            .find_by_id(bill_id)
+            .await?
             .ok_or(ApplicationError::NotFound)?;
         Ok(BillView::from(&bill))
     }
 
-    pub async fn list_bills(&self, filter: crate::modules::billing::domain::repositories::BillFilter) -> Result<Vec<BillView>, ApplicationError> {
+    pub async fn list_bills(
+        &self,
+        filter: crate::modules::billing::domain::repositories::BillFilter,
+    ) -> Result<Vec<BillView>, ApplicationError> {
         let bills = self.bill_repo.list(filter).await?;
         Ok(bills.iter().map(BillView::from).collect())
     }
 
-    pub async fn get_monthly_balances(&self, household_id: HouseholdId, month: time::Date) -> Result<Vec<UserBalanceDto>, ApplicationError> {
-        let balances = self.bill_repo.get_monthly_balances(household_id, month).await?;
+    pub async fn get_monthly_balances(
+        &self,
+        household_id: HouseholdId,
+        month: time::Date,
+    ) -> Result<Vec<UserBalanceDto>, ApplicationError> {
+        let balances = self
+            .bill_repo
+            .get_monthly_balances(household_id, month)
+            .await?;
         Ok(balances)
     }
 
-    pub async fn get_spending_by_category(&self, household_id: HouseholdId, period: crate::modules::household::domain::value_objects::Period) -> Result<Vec<CategorySpendingDto>, ApplicationError> {
-        let spending = self.bill_repo.get_spending_by_category(household_id, period).await?;
+    pub async fn get_spending_by_category(
+        &self,
+        household_id: HouseholdId,
+        period: crate::modules::household::domain::value_objects::Period,
+    ) -> Result<Vec<CategorySpendingDto>, ApplicationError> {
+        let spending = self
+            .bill_repo
+            .get_spending_by_category(household_id, period)
+            .await?;
         Ok(spending)
     }
 }
@@ -554,7 +689,10 @@ where
         }
     }
 
-    pub async fn create_bill_type(&self, cmd: crate::modules::billing::application::commands::CreateBillTypeCommand) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
+    pub async fn create_bill_type(
+        &self,
+        cmd: crate::modules::billing::application::commands::CreateBillTypeCommand,
+    ) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
         let mut bill_type = crate::modules::billing::domain::aggregates::BillType::create(
             cmd.household_id,
             cmd.name,
@@ -565,33 +703,52 @@ where
         )?;
 
         self.bill_type_repo.save(&bill_type).await?;
-        self.event_publisher.publish(bill_type.take_events()).await?;
+        self.event_publisher
+            .publish(bill_type.take_events())
+            .await?;
 
         Ok(crate::modules::billing::application::dtos::BillTypeView::from(&bill_type))
     }
 
-    pub async fn get_bill_type(&self, bill_type_id: BillTypeId) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
-        let bill_type = self.bill_type_repo.find_by_id(bill_type_id).await?
+    pub async fn get_bill_type(
+        &self,
+        bill_type_id: BillTypeId,
+    ) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
+        let bill_type = self
+            .bill_type_repo
+            .find_by_id(bill_type_id)
+            .await?
             .ok_or(ApplicationError::BillTypeNotFound)?;
         Ok(crate::modules::billing::application::dtos::BillTypeView::from(&bill_type))
     }
 
-    pub async fn list_bill_types(&self, household_id: HouseholdId) -> Result<Vec<crate::modules::billing::application::dtos::BillTypeView>, ApplicationError> {
+    pub async fn list_bill_types(
+        &self,
+        household_id: HouseholdId,
+    ) -> Result<Vec<crate::modules::billing::application::dtos::BillTypeView>, ApplicationError>
+    {
         let bill_types = self.bill_type_repo.list_active(household_id).await?;
-        Ok(bill_types.iter().map(crate::modules::billing::application::dtos::BillTypeView::from).collect())
+        Ok(bill_types
+            .iter()
+            .map(crate::modules::billing::application::dtos::BillTypeView::from)
+            .collect())
     }
 
-    pub async fn update_bill_type(&self, cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand) -> Result<(), ApplicationError> {
-        let mut bill_type = self.bill_type_repo.find_by_id(cmd.bill_type_id).await?
+    pub async fn update_bill_type(
+        &self,
+        cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand,
+    ) -> Result<(), ApplicationError> {
+        let mut bill_type = self
+            .bill_type_repo
+            .find_by_id(cmd.bill_type_id)
+            .await?
             .ok_or(ApplicationError::BillTypeNotFound)?;
 
-        bill_type.update_config(
-            cmd.name,
-            cmd.category,
-            cmd.recurrence,
-        );
+        bill_type.update_config(cmd.name, cmd.category, cmd.recurrence);
         self.bill_type_repo.save(&bill_type).await?;
-        self.event_publisher.publish(bill_type.take_events()).await?;
+        self.event_publisher
+            .publish(bill_type.take_events())
+            .await?;
 
         Ok(())
     }
@@ -614,11 +771,14 @@ where
         crate::modules::billing::domain::repositories::BillTypeRepository::save(
             uow.bill_type_repo().await,
             &bill_type,
-        ).await?;
-        
+        )
+        .await?;
+
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.transactional_event_publisher.publish_to_outbox(tx, bill_type.take_events()).await?;
+            self.transactional_event_publisher
+                .publish_to_outbox(tx, bill_type.take_events())
+                .await?;
         }
 
         Ok(crate::modules::billing::application::dtos::BillTypeView::from(&bill_type))
@@ -629,25 +789,26 @@ where
         cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand,
         uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
     ) -> Result<(), ApplicationError> {
-        let mut bill_type = crate::modules::billing::domain::repositories::BillTypeRepository::find_by_id(
-            uow.bill_type_repo().await,
-            cmd.bill_type_id,
-        ).await?
+        let mut bill_type =
+            crate::modules::billing::domain::repositories::BillTypeRepository::find_by_id(
+                uow.bill_type_repo().await,
+                cmd.bill_type_id,
+            )
+            .await?
             .ok_or(ApplicationError::BillTypeNotFound)?;
 
-        bill_type.update_config(
-            cmd.name,
-            cmd.category,
-            cmd.recurrence,
-        );
+        bill_type.update_config(cmd.name, cmd.category, cmd.recurrence);
         crate::modules::billing::domain::repositories::BillTypeRepository::save(
             uow.bill_type_repo().await,
             &bill_type,
-        ).await?;
-        
+        )
+        .await?;
+
         // Publish events to outbox within the same transaction
         if let Some(tx) = uow.transaction() {
-            self.transactional_event_publisher.publish_to_outbox(tx, bill_type.take_events()).await?;
+            self.transactional_event_publisher
+                .publish_to_outbox(tx, bill_type.take_events())
+                .await?;
         }
 
         Ok(())
@@ -700,7 +861,10 @@ where
         self.create_bill(cmd).await
     }
 
-    async fn create_bill_from_ocr(&self, cmd: CreateBillFromOCRCommand) -> Result<BillView, ApplicationError> {
+    async fn create_bill_from_ocr(
+        &self,
+        cmd: CreateBillFromOCRCommand,
+    ) -> Result<BillView, ApplicationError> {
         self.create_bill_from_ocr(cmd).await
     }
 
@@ -712,27 +876,50 @@ where
         self.settle_bill(cmd).await
     }
 
-    async fn update_bill_splits(&self, cmd: UpdateBillSplitsCommand) -> Result<(), ApplicationError> {
+    async fn update_bill_splits(
+        &self,
+        cmd: UpdateBillSplitsCommand,
+    ) -> Result<(), ApplicationError> {
         self.update_bill_splits(cmd).await
     }
 
-    async fn create_bill_with_uow(&self, cmd: CreateBillCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<BillView, ApplicationError> {
+    async fn create_bill_with_uow(
+        &self,
+        cmd: CreateBillCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<BillView, ApplicationError> {
         self.create_bill_with_uow(cmd, uow).await
     }
 
-    async fn create_bill_from_ocr_with_uow(&self, cmd: CreateBillFromOCRCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<BillView, ApplicationError> {
+    async fn create_bill_from_ocr_with_uow(
+        &self,
+        cmd: CreateBillFromOCRCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<BillView, ApplicationError> {
         self.create_bill_from_ocr_with_uow(cmd, uow).await
     }
 
-    async fn confirm_bill_with_uow(&self, cmd: ConfirmBillCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<(), ApplicationError> {
+    async fn confirm_bill_with_uow(
+        &self,
+        cmd: ConfirmBillCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<(), ApplicationError> {
         self.confirm_bill_with_uow(cmd, uow).await
     }
 
-    async fn settle_bill_with_uow(&self, cmd: SettleBillCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<(), ApplicationError> {
+    async fn settle_bill_with_uow(
+        &self,
+        cmd: SettleBillCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<(), ApplicationError> {
         self.settle_bill_with_uow(cmd, uow).await
     }
 
-    async fn update_bill_splits_with_uow(&self, cmd: UpdateBillSplitsCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<(), ApplicationError> {
+    async fn update_bill_splits_with_uow(
+        &self,
+        cmd: UpdateBillSplitsCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<(), ApplicationError> {
         self.update_bill_splits_with_uow(cmd, uow).await
     }
 }
@@ -768,15 +955,26 @@ where
         self.get_bill(bill_id).await
     }
 
-    async fn list_bills(&self, filter: crate::modules::billing::domain::repositories::BillFilter) -> Result<Vec<BillView>, ApplicationError> {
+    async fn list_bills(
+        &self,
+        filter: crate::modules::billing::domain::repositories::BillFilter,
+    ) -> Result<Vec<BillView>, ApplicationError> {
         self.list_bills(filter).await
     }
 
-    async fn get_monthly_balances(&self, household_id: HouseholdId, month: time::Date) -> Result<Vec<UserBalanceDto>, ApplicationError> {
+    async fn get_monthly_balances(
+        &self,
+        household_id: HouseholdId,
+        month: time::Date,
+    ) -> Result<Vec<UserBalanceDto>, ApplicationError> {
         self.get_monthly_balances(household_id, month).await
     }
 
-    async fn get_spending_by_category(&self, household_id: HouseholdId, period: crate::modules::household::domain::value_objects::Period) -> Result<Vec<CategorySpendingDto>, ApplicationError> {
+    async fn get_spending_by_category(
+        &self,
+        household_id: HouseholdId,
+        period: crate::modules::household::domain::value_objects::Period,
+    ) -> Result<Vec<CategorySpendingDto>, ApplicationError> {
         self.get_spending_by_category(household_id, period).await
     }
 }
@@ -803,27 +1001,48 @@ where
         &self.transactional_event_publisher
     }
 
-    async fn create_bill_type(&self, cmd: crate::modules::billing::application::commands::CreateBillTypeCommand) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
+    async fn create_bill_type(
+        &self,
+        cmd: crate::modules::billing::application::commands::CreateBillTypeCommand,
+    ) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
         self.create_bill_type(cmd).await
     }
 
-    async fn get_bill_type(&self, bill_type_id: BillTypeId) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
+    async fn get_bill_type(
+        &self,
+        bill_type_id: BillTypeId,
+    ) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
         self.get_bill_type(bill_type_id).await
     }
 
-    async fn list_bill_types(&self, household_id: HouseholdId) -> Result<Vec<crate::modules::billing::application::dtos::BillTypeView>, ApplicationError> {
+    async fn list_bill_types(
+        &self,
+        household_id: HouseholdId,
+    ) -> Result<Vec<crate::modules::billing::application::dtos::BillTypeView>, ApplicationError>
+    {
         self.list_bill_types(household_id).await
     }
 
-    async fn update_bill_type(&self, cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand) -> Result<(), ApplicationError> {
+    async fn update_bill_type(
+        &self,
+        cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand,
+    ) -> Result<(), ApplicationError> {
         self.update_bill_type(cmd).await
     }
 
-    async fn create_bill_type_with_uow(&self, cmd: crate::modules::billing::application::commands::CreateBillTypeCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
+    async fn create_bill_type_with_uow(
+        &self,
+        cmd: crate::modules::billing::application::commands::CreateBillTypeCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<crate::modules::billing::application::dtos::BillTypeView, ApplicationError> {
         self.create_bill_type_with_uow(cmd, uow).await
     }
 
-    async fn update_bill_type_with_uow(&self, cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand, uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork) -> Result<(), ApplicationError> {
+    async fn update_bill_type_with_uow(
+        &self,
+        cmd: crate::modules::billing::application::commands::UpdateBillTypeCommand,
+        uow: &mut crate::modules::billing::infrastructure::persistence::BillingUnitOfWork,
+    ) -> Result<(), ApplicationError> {
         self.update_bill_type_with_uow(cmd, uow).await
     }
 }

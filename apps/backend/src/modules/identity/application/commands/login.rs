@@ -8,7 +8,9 @@ pub struct Login {
 }
 
 impl Login {
-    pub fn try_from_input(input: LoginInput) -> Result<Self, crate::modules::identity::domain::errors::IdentityError> {
+    pub fn try_from_input(
+        input: LoginInput,
+    ) -> Result<Self, crate::modules::identity::domain::errors::IdentityError> {
         let email = input.email.parse()?;
         let password = PlainPassword::try_from(input.password.as_str())?;
 

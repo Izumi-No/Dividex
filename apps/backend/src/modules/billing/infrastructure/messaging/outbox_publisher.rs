@@ -1,5 +1,6 @@
 use crate::modules::billing::application::ports::{
-    EventPublishError, EventPublisher, TransactionalEventPublisher as TransactionalEventPublisherPort,
+    EventPublishError, EventPublisher,
+    TransactionalEventPublisher as TransactionalEventPublisherPort,
 };
 use crate::modules::billing::domain::events::DomainEvent;
 use async_trait::async_trait;
@@ -22,8 +23,9 @@ impl TransactionalEventPublisher {
         events: Vec<DomainEvent>,
     ) -> Result<(), EventPublishError> {
         for event in events {
-            let (aggregate_type, aggregate_id, event_type, payload) = self.event_to_outbox(&event)?;
-            
+            let (aggregate_type, aggregate_id, event_type, payload) =
+                self.event_to_outbox(&event)?;
+
             sqlx::query(
                 r#"
                 INSERT INTO outbox (aggregate_type, aggregate_id, event_type, payload, module)
@@ -42,10 +44,21 @@ impl TransactionalEventPublisher {
         Ok(())
     }
 
-    fn event_to_outbox(&self, event: &DomainEvent) -> Result<(String, String, String, serde_json::Value), EventPublishError> {
+    fn event_to_outbox(
+        &self,
+        event: &DomainEvent,
+    ) -> Result<(String, String, String, serde_json::Value), EventPublishError> {
         use crate::modules::billing::domain::events::DomainEvent;
         match event {
-            DomainEvent::BillCreated { bill_id, household_id, bill_type_id, category, total_amount, created_by, occurred_at } => Ok((
+            DomainEvent::BillCreated {
+                bill_id,
+                household_id,
+                bill_type_id,
+                category,
+                total_amount,
+                created_by,
+                occurred_at,
+            } => Ok((
                 "bill".to_string(),
                 bill_id.to_string(),
                 "bill.created".to_string(),
@@ -59,7 +72,12 @@ impl TransactionalEventPublisher {
                     "occurred_at": occurred_at.to_string(),
                 }),
             )),
-            DomainEvent::BillConfirmed { bill_id, household_id, confirmed_by, occurred_at } => Ok((
+            DomainEvent::BillConfirmed {
+                bill_id,
+                household_id,
+                confirmed_by,
+                occurred_at,
+            } => Ok((
                 "bill".to_string(),
                 bill_id.to_string(),
                 "bill.confirmed".to_string(),
@@ -70,7 +88,12 @@ impl TransactionalEventPublisher {
                     "occurred_at": occurred_at.to_string(),
                 }),
             )),
-            DomainEvent::BillSettled { bill_id, household_id, settled_by, occurred_at } => Ok((
+            DomainEvent::BillSettled {
+                bill_id,
+                household_id,
+                settled_by,
+                occurred_at,
+            } => Ok((
                 "bill".to_string(),
                 bill_id.to_string(),
                 "bill.settled".to_string(),
@@ -81,7 +104,12 @@ impl TransactionalEventPublisher {
                     "occurred_at": occurred_at.to_string(),
                 }),
             )),
-            DomainEvent::BillSplitRecalculated { bill_id, household_id, recalculated_by, occurred_at } => Ok((
+            DomainEvent::BillSplitRecalculated {
+                bill_id,
+                household_id,
+                recalculated_by,
+                occurred_at,
+            } => Ok((
                 "bill".to_string(),
                 bill_id.to_string(),
                 "bill.split_recalculated".to_string(),
@@ -92,7 +120,14 @@ impl TransactionalEventPublisher {
                     "occurred_at": occurred_at.to_string(),
                 }),
             )),
-            DomainEvent::BillItemAdded { bill_id, item_id, description, amount, added_by, occurred_at } => Ok((
+            DomainEvent::BillItemAdded {
+                bill_id,
+                item_id,
+                description,
+                amount,
+                added_by,
+                occurred_at,
+            } => Ok((
                 "bill_item".to_string(),
                 item_id.to_string(),
                 "bill.item_added".to_string(),
@@ -105,7 +140,13 @@ impl TransactionalEventPublisher {
                     "occurred_at": occurred_at.to_string(),
                 }),
             )),
-            DomainEvent::BillTypeCreated { bill_type_id, household_id, category, created_by, occurred_at } => Ok((
+            DomainEvent::BillTypeCreated {
+                bill_type_id,
+                household_id,
+                category,
+                created_by,
+                occurred_at,
+            } => Ok((
                 "bill_type".to_string(),
                 bill_type_id.to_string(),
                 "bill_type.created".to_string(),
@@ -167,9 +208,16 @@ impl OutboxEventPublisher {
 impl EventPublisher for OutboxEventPublisher {
     async fn publish(&self, events: Vec<DomainEvent>) -> Result<(), EventPublishError> {
         // For non-transactional use, we create a new transaction
-        let mut tx = self.inner.pool.begin().await.map_err(|e| EventPublishError::Publish(e.to_string()))?;
+        let mut tx = self
+            .inner
+            .pool
+            .begin()
+            .await
+            .map_err(|e| EventPublishError::Publish(e.to_string()))?;
         self.inner.publish_to_outbox(&mut tx, events).await?;
-        tx.commit().await.map_err(|e| EventPublishError::Publish(e.to_string()))?;
+        tx.commit()
+            .await
+            .map_err(|e| EventPublishError::Publish(e.to_string()))?;
         Ok(())
     }
 }

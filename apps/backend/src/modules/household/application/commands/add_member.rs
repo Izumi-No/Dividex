@@ -1,6 +1,6 @@
+use crate::modules::household::application::errors::ApplicationError;
 use crate::modules::household::domain::value_objects::{HouseholdId, Weight};
 use crate::modules::identity::domain::value_objects::UserId;
-use crate::modules::household::application::errors::ApplicationError;
 
 #[derive(Debug, Clone)]
 pub struct AddMemberCommand {
@@ -25,7 +25,9 @@ impl AddMemberCommand {
             .map_err(|e| ApplicationError::Validation(e.to_string()))?;
 
         if name.trim().is_empty() {
-            return Err(ApplicationError::Validation("Member name cannot be empty".to_string()));
+            return Err(ApplicationError::Validation(
+                "Member name cannot be empty".to_string(),
+            ));
         }
 
         Ok(Self {

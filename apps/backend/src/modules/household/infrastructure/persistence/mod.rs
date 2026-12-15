@@ -51,7 +51,10 @@ impl HouseholdRepository for SqlxHouseholdRepository {
         Ok(())
     }
 
-    async fn find_by_id(&self, id: &HouseholdId) -> Result<Option<Household>, HouseholdRepositoryError> {
+    async fn find_by_id(
+        &self,
+        id: &HouseholdId,
+    ) -> Result<Option<Household>, HouseholdRepositoryError> {
         let uuid = Uuid::parse_str(&id.to_string()).unwrap();
 
         let row = sqlx::query(
@@ -71,7 +74,9 @@ impl HouseholdRepository for SqlxHouseholdRepository {
             None => return Ok(None),
         };
 
-        let household_id = HouseholdId::from_str(&household_row.try_get::<Uuid, _>("id").unwrap().to_string()).unwrap();
+        let household_id =
+            HouseholdId::from_str(&household_row.try_get::<Uuid, _>("id").unwrap().to_string())
+                .unwrap();
         let name: String = household_row.try_get("name").unwrap();
         let created_by_uuid: Uuid = household_row.try_get("created_by").unwrap();
         let created_by = UserId::from_str(&created_by_uuid.to_string()).unwrap();
@@ -91,7 +96,10 @@ impl HouseholdRepository for SqlxHouseholdRepository {
         )))
     }
 
-    async fn find_by_user_id(&self, user_id: &UserId) -> Result<Option<Household>, HouseholdRepositoryError> {
+    async fn find_by_user_id(
+        &self,
+        user_id: &UserId,
+    ) -> Result<Option<Household>, HouseholdRepositoryError> {
         let uuid = Uuid::parse_str(&user_id.to_string()).unwrap();
 
         // Find household through member
@@ -113,7 +121,9 @@ impl HouseholdRepository for SqlxHouseholdRepository {
             None => return Ok(None),
         };
 
-        let household_id = HouseholdId::from_str(&household_row.try_get::<Uuid, _>("id").unwrap().to_string()).unwrap();
+        let household_id =
+            HouseholdId::from_str(&household_row.try_get::<Uuid, _>("id").unwrap().to_string())
+                .unwrap();
         HouseholdRepository::find_by_id(self, &household_id).await
     }
 
@@ -146,18 +156,33 @@ impl HouseholdRepository for SqlxHouseholdRepository {
 
         // Group members by household in memory
         use std::collections::HashMap;
-        let mut household_map: HashMap<HouseholdId, (String, UserId, OffsetDateTime, OffsetDateTime, Vec<Member>)> = HashMap::new();
+        let mut household_map: HashMap<
+            HouseholdId,
+            (String, UserId, OffsetDateTime, OffsetDateTime, Vec<Member>),
+        > = HashMap::new();
 
         for row in rows {
-            let household_id: Uuid = row.try_get("household_id").map_err(HouseholdRepositoryError::Database)?;
+            let household_id: Uuid = row
+                .try_get("household_id")
+                .map_err(HouseholdRepositoryError::Database)?;
             let household_id = HouseholdId::from_str(&household_id.to_string()).unwrap();
-            let name: String = row.try_get("household_name").map_err(HouseholdRepositoryError::Database)?;
-            let created_by_uuid: Uuid = row.try_get("created_by").map_err(HouseholdRepositoryError::Database)?;
+            let name: String = row
+                .try_get("household_name")
+                .map_err(HouseholdRepositoryError::Database)?;
+            let created_by_uuid: Uuid = row
+                .try_get("created_by")
+                .map_err(HouseholdRepositoryError::Database)?;
             let created_by = UserId::from_str(&created_by_uuid.to_string()).unwrap();
-            let created_at: OffsetDateTime = row.try_get("created_at").map_err(HouseholdRepositoryError::Database)?;
-            let updated_at: OffsetDateTime = row.try_get("updated_at").map_err(HouseholdRepositoryError::Database)?;
+            let created_at: OffsetDateTime = row
+                .try_get("created_at")
+                .map_err(HouseholdRepositoryError::Database)?;
+            let updated_at: OffsetDateTime = row
+                .try_get("updated_at")
+                .map_err(HouseholdRepositoryError::Database)?;
 
-            let entry = household_map.entry(household_id).or_insert_with(|| (name, created_by, created_at, updated_at, Vec::new()));
+            let entry = household_map
+                .entry(household_id)
+                .or_insert_with(|| (name, created_by, created_at, updated_at, Vec::new()));
 
             // Add member if present (LEFT JOIN can return NULL members)
             let member_id_opt: Option<Uuid> = row.try_get("member_id").ok();
@@ -169,9 +194,11 @@ impl HouseholdRepository for SqlxHouseholdRepository {
 
         let households = household_map
             .into_iter()
-            .map(|(id, (name, created_by, created_at, updated_at, members))| {
-                Household::reconstruct(id, name, created_by, members, created_at, updated_at)
-            })
+            .map(
+                |(id, (name, created_by, created_at, updated_at, members))| {
+                    Household::reconstruct(id, name, created_by, members, created_at, updated_at)
+                },
+            )
             .collect();
 
         Ok(households)
@@ -210,7 +237,10 @@ impl SqlxHouseholdRepository {
         Ok(())
     }
 
-    async fn find_members_by_household(&self, household_id: &HouseholdId) -> Result<Vec<Member>, HouseholdRepositoryError> {
+    async fn find_members_by_household(
+        &self,
+        household_id: &HouseholdId,
+    ) -> Result<Vec<Member>, HouseholdRepositoryError> {
         let uuid = Uuid::parse_str(&household_id.to_string()).unwrap();
 
         let rows = sqlx::query(
@@ -231,15 +261,34 @@ impl SqlxHouseholdRepository {
             .collect::<Result<Vec<_>, _>>()
     }
 
-    fn row_to_member(&self, row: sqlx::postgres::PgRow) -> Result<Member, HouseholdRepositoryError> {
-        let id: Uuid = row.try_get("id").map_err(HouseholdRepositoryError::Database)?;
-        let household_id: Uuid = row.try_get("household_id").map_err(HouseholdRepositoryError::Database)?;
-        let user_id: Uuid = row.try_get("user_id").map_err(HouseholdRepositoryError::Database)?;
-        let name: String = row.try_get("name").map_err(HouseholdRepositoryError::Database)?;
-        let weight_bps: i32 = row.try_get("weight_bps").map_err(HouseholdRepositoryError::Database)?;
-        let is_admin: bool = row.try_get("is_admin").map_err(HouseholdRepositoryError::Database)?;
-        let joined_at: OffsetDateTime = row.try_get("joined_at").map_err(HouseholdRepositoryError::Database)?;
-        let left_at: Option<OffsetDateTime> = row.try_get("left_at").map_err(HouseholdRepositoryError::Database)?;
+    fn row_to_member(
+        &self,
+        row: sqlx::postgres::PgRow,
+    ) -> Result<Member, HouseholdRepositoryError> {
+        let id: Uuid = row
+            .try_get("id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let household_id: Uuid = row
+            .try_get("household_id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let user_id: Uuid = row
+            .try_get("user_id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let name: String = row
+            .try_get("name")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let weight_bps: i32 = row
+            .try_get("weight_bps")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let is_admin: bool = row
+            .try_get("is_admin")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let joined_at: OffsetDateTime = row
+            .try_get("joined_at")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let left_at: Option<OffsetDateTime> = row
+            .try_get("left_at")
+            .map_err(HouseholdRepositoryError::Database)?;
 
         let member_id = MemberId::from_str(&id.to_string()).map_err(|_| {
             HouseholdRepositoryError::Database(sqlx::Error::Decode("invalid member_id".into()))
@@ -263,15 +312,34 @@ impl SqlxHouseholdRepository {
         ))
     }
 
-    fn row_to_member_from_join(&self, row: sqlx::postgres::PgRow) -> Result<Member, HouseholdRepositoryError> {
-        let id: Uuid = row.try_get("member_id").map_err(HouseholdRepositoryError::Database)?;
-        let household_id: Uuid = row.try_get("member_household_id").map_err(HouseholdRepositoryError::Database)?;
-        let user_id: Uuid = row.try_get("user_id").map_err(HouseholdRepositoryError::Database)?;
-        let name: String = row.try_get("member_name").map_err(HouseholdRepositoryError::Database)?;
-        let weight_bps: i32 = row.try_get("weight_bps").map_err(HouseholdRepositoryError::Database)?;
-        let is_admin: bool = row.try_get("is_admin").map_err(HouseholdRepositoryError::Database)?;
-        let joined_at: OffsetDateTime = row.try_get("joined_at").map_err(HouseholdRepositoryError::Database)?;
-        let left_at: Option<OffsetDateTime> = row.try_get("left_at").map_err(HouseholdRepositoryError::Database)?;
+    fn row_to_member_from_join(
+        &self,
+        row: sqlx::postgres::PgRow,
+    ) -> Result<Member, HouseholdRepositoryError> {
+        let id: Uuid = row
+            .try_get("member_id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let household_id: Uuid = row
+            .try_get("member_household_id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let user_id: Uuid = row
+            .try_get("user_id")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let name: String = row
+            .try_get("member_name")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let weight_bps: i32 = row
+            .try_get("weight_bps")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let is_admin: bool = row
+            .try_get("is_admin")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let joined_at: OffsetDateTime = row
+            .try_get("joined_at")
+            .map_err(HouseholdRepositoryError::Database)?;
+        let left_at: Option<OffsetDateTime> = row
+            .try_get("left_at")
+            .map_err(HouseholdRepositoryError::Database)?;
 
         let member_id = MemberId::from_str(&id.to_string()).map_err(|_| {
             HouseholdRepositoryError::Database(sqlx::Error::Decode("invalid member_id".into()))
@@ -323,11 +391,17 @@ impl MemberRepository for SqlxHouseholdRepository {
         }
     }
 
-    async fn find_by_household(&self, household_id: &HouseholdId) -> Result<Vec<Member>, HouseholdRepositoryError> {
+    async fn find_by_household(
+        &self,
+        household_id: &HouseholdId,
+    ) -> Result<Vec<Member>, HouseholdRepositoryError> {
         self.find_members_by_household(household_id).await
     }
 
-    async fn find_by_user_id(&self, user_id: &UserId) -> Result<Option<Member>, HouseholdRepositoryError> {
+    async fn find_by_user_id(
+        &self,
+        user_id: &UserId,
+    ) -> Result<Option<Member>, HouseholdRepositoryError> {
         let uuid = Uuid::parse_str(&user_id.to_string()).unwrap();
 
         let row = sqlx::query(

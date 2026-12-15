@@ -70,7 +70,9 @@ impl From<BillingError> for ApplicationError {
             BillingError::BillTypeNotFound => ApplicationError::BillTypeNotFound,
             BillingError::OcrConfidenceTooLow(c) => ApplicationError::OcrConfidenceTooLow(c),
             BillingError::OcrProcessingFailed(msg) => ApplicationError::OcrProcessingFailed(msg),
-            BillingError::BillNotEditable(status) => ApplicationError::BillNotEditable(status.to_string()),
+            BillingError::BillNotEditable(status) => {
+                ApplicationError::BillNotEditable(status.to_string())
+            }
             _ => ApplicationError::Domain(err),
         }
     }
@@ -81,8 +83,6 @@ impl From<OcrError> for ApplicationError {
         ApplicationError::Ocr(err)
     }
 }
-
-
 
 impl From<garde::Errors> for ApplicationError {
     fn from(report: garde::Errors) -> Self {

@@ -1,5 +1,7 @@
-use crate::modules::household::domain::errors::{HouseholdError, MoneyError, WeightError, PeriodError};
 use crate::modules::billing::domain::value_objects::BillStatus;
+use crate::modules::household::domain::errors::{
+    HouseholdError, MoneyError, PeriodError, WeightError,
+};
 use thiserror::Error;
 
 #[derive(Debug, Clone, PartialEq, Error)]

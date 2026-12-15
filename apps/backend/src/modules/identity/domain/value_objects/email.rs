@@ -110,12 +110,30 @@ mod tests {
     #[test]
     fn email_rejects_invalid_formats() {
         // These fail regex first (requires char between @ and ., and after last .)
-        assert!(matches!(Email::try_from("ana@.com"), Err(EmailError::InvalidFormat)));
-        assert!(matches!(Email::try_from("ana@dominio."), Err(EmailError::InvalidFormat)));
+        assert!(matches!(
+            Email::try_from("ana@.com"),
+            Err(EmailError::InvalidFormat)
+        ));
+        assert!(matches!(
+            Email::try_from("ana@dominio."),
+            Err(EmailError::InvalidFormat)
+        ));
         // This passes regex but fails domain check
-        assert!(matches!(Email::try_from("ana@a..b.com"), Err(EmailError::DomainConsecutiveDots)));
-        assert!(matches!(Email::try_from("invalid"), Err(EmailError::InvalidFormat)));
-        assert!(matches!(Email::try_from("@dominio.com"), Err(EmailError::InvalidFormat)));
-        assert!(matches!(Email::try_from("ana@"), Err(EmailError::InvalidFormat)));
+        assert!(matches!(
+            Email::try_from("ana@a..b.com"),
+            Err(EmailError::DomainConsecutiveDots)
+        ));
+        assert!(matches!(
+            Email::try_from("invalid"),
+            Err(EmailError::InvalidFormat)
+        ));
+        assert!(matches!(
+            Email::try_from("@dominio.com"),
+            Err(EmailError::InvalidFormat)
+        ));
+        assert!(matches!(
+            Email::try_from("ana@"),
+            Err(EmailError::InvalidFormat)
+        ));
     }
 }

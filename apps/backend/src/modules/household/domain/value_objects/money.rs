@@ -1,5 +1,5 @@
 use std::fmt;
-use std::ops::{Add, Sub, Mul, Div};
+use std::ops::{Add, Div, Mul, Sub};
 use std::str::FromStr;
 
 use rust_decimal::Decimal;
@@ -94,7 +94,9 @@ impl Money {
 
         let total_weight: u32 = weights.iter().map(|w| w.basis_points()).sum();
         if total_weight != 10_000 {
-            return Err(MoneyError::InvalidWeightSum { total: total_weight });
+            return Err(MoneyError::InvalidWeightSum {
+                total: total_weight,
+            });
         }
 
         let mut results = Vec::with_capacity(weights.len());
@@ -108,9 +110,7 @@ impl Money {
                 let amount = self
                     .checked_mul(weight.as_decimal())
                     .ok_or(MoneyError::Overflow)?;
-                remaining = remaining
-                    .checked_sub(amount)
-                    .ok_or(MoneyError::Underflow)?;
+                remaining = remaining.checked_sub(amount).ok_or(MoneyError::Underflow)?;
                 results.push(amount);
             }
         }
@@ -146,7 +146,9 @@ impl FromStr for Money {
             }
         }
 
-        let reais = cleaned.parse::<Decimal>().map_err(|_| MoneyError::InvalidFormat)?;
+        let reais = cleaned
+            .parse::<Decimal>()
+            .map_err(|_| MoneyError::InvalidFormat)?;
         Money::from_reais(reais)
     }
 }
@@ -163,7 +165,8 @@ impl Sub for Money {
     type Output = Money;
 
     fn sub(self, other: Money) -> Money {
-        self.checked_sub(other).expect("Money subtraction underflow")
+        self.checked_sub(other)
+            .expect("Money subtraction underflow")
     }
 }
 
@@ -171,7 +174,8 @@ impl Mul<Decimal> for Money {
     type Output = Money;
 
     fn mul(self, factor: Decimal) -> Money {
-        self.checked_mul(factor).expect("Money multiplication overflow")
+        self.checked_mul(factor)
+            .expect("Money multiplication overflow")
     }
 }
 
@@ -179,7 +183,8 @@ impl Div<Decimal> for Money {
     type Output = Money;
 
     fn div(self, divisor: Decimal) -> Money {
-        self.checked_div(divisor).expect("Money division by zero or overflow")
+        self.checked_div(divisor)
+            .expect("Money division by zero or overflow")
     }
 }
 

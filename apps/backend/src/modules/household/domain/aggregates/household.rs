@@ -1,7 +1,7 @@
-use crate::modules::household::domain::value_objects::{HouseholdId, MemberId, Weight};
 use crate::modules::household::domain::entities::Member;
-use crate::modules::household::domain::events::DomainEvent;
 use crate::modules::household::domain::errors::HouseholdError;
+use crate::modules::household::domain::events::DomainEvent;
+use crate::modules::household::domain::value_objects::{HouseholdId, MemberId, Weight};
 use crate::modules::identity::domain::value_objects::UserId;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -32,7 +32,7 @@ impl Household {
             created_by,
             "Owner".to_string(),
             Weight::from_basis_points(10_000).unwrap(), // 100% weight for single member
-            true, // admin
+            true,                                       // admin
         )?;
 
         let mut members = HashMap::new();
@@ -98,7 +98,11 @@ impl Household {
     /// Active members ordered by join time (stable iteration for split calculations).
     pub fn active_members(&self) -> Vec<&Member> {
         let mut members: Vec<&Member> = self.members.values().filter(|m| m.is_active()).collect();
-        members.sort_by(|a, b| a.joined_at().cmp(&b.joined_at()).then_with(|| a.id().to_string().cmp(&b.id().to_string())));
+        members.sort_by(|a, b| {
+            a.joined_at()
+                .cmp(&b.joined_at())
+                .then_with(|| a.id().to_string().cmp(&b.id().to_string()))
+        });
         members
     }
 
@@ -109,7 +113,11 @@ impl Household {
             .values()
             .filter(|m| m.is_active() && m.is_admin())
             .collect();
-        members.sort_by(|a, b| a.joined_at().cmp(&b.joined_at()).then_with(|| a.id().to_string().cmp(&b.id().to_string())));
+        members.sort_by(|a, b| {
+            a.joined_at()
+                .cmp(&b.joined_at())
+                .then_with(|| a.id().to_string().cmp(&b.id().to_string()))
+        });
         members
     }
 
@@ -131,17 +139,15 @@ impl Household {
         added_by: UserId,
     ) -> Result<MemberId, HouseholdError> {
         // Check if user already exists in household
-        if self.members.values().any(|m| m.user_id() == user_id && m.is_active()) {
+        if self
+            .members
+            .values()
+            .any(|m| m.user_id() == user_id && m.is_active())
+        {
             return Err(HouseholdError::MemberAlreadyExists);
         }
 
-        let member = Member::new(
-            self.id.into(),
-            user_id,
-            name,
-            weight,
-            is_admin,
-        )?;
+        let member = Member::new(self.id.into(), user_id, name, weight, is_admin)?;
 
         let member_id = member.id();
         self.members.insert(member_id, member);
@@ -159,8 +165,14 @@ impl Household {
     }
 
     /// Removes a member (soft delete - marks as left)
-    pub fn remove_member(&mut self, member_id: MemberId, removed_by: UserId) -> Result<(), HouseholdError> {
-        let member = self.members.get(&member_id)
+    pub fn remove_member(
+        &mut self,
+        member_id: MemberId,
+        removed_by: UserId,
+    ) -> Result<(), HouseholdError> {
+        let member = self
+            .members
+            .get(&member_id)
             .ok_or(HouseholdError::MemberNotFound)?;
 
         if !member.is_active() {
@@ -177,7 +189,9 @@ impl Household {
             }
         }
 
-        let member = self.members.get_mut(&member_id)
+        let member = self
+            .members
+            .get_mut(&member_id)
             .ok_or(HouseholdError::MemberNotFound)?;
         member.leave();
         self.updated_at = OffsetDateTime::now_utc();
@@ -194,8 +208,15 @@ impl Household {
     }
 
     /// Updates a member's default weight
-    pub fn update_member_weight(&mut self, member_id: MemberId, weight: Weight, updated_by: UserId) -> Result<(), HouseholdError> {
-        let member = self.members.get(&member_id)
+    pub fn update_member_weight(
+        &mut self,
+        member_id: MemberId,
+        weight: Weight,
+        updated_by: UserId,
+    ) -> Result<(), HouseholdError> {
+        let member = self
+            .members
+            .get(&member_id)
             .ok_or(HouseholdError::MemberNotFound)?;
 
         if !member.is_active() {
@@ -205,7 +226,9 @@ impl Household {
         let old_weight = member.weight_default();
         let user_id = member.user_id();
 
-        let member = self.members.get_mut(&member_id)
+        let member = self
+            .members
+            .get_mut(&member_id)
             .ok_or(HouseholdError::MemberNotFound)?;
         member.update_weight(weight);
         self.updated_at = OffsetDateTime::now_utc();
@@ -235,7 +258,9 @@ impl Household {
 
     /// Gets member by user_id
     pub fn get_member_by_user_id(&self, user_id: UserId) -> Option<&Member> {
-        self.members.values().find(|m| m.user_id() == user_id && m.is_active())
+        self.members
+            .values()
+            .find(|m| m.user_id() == user_id && m.is_active())
     }
 
     /// Drains events after persistence
@@ -267,7 +292,15 @@ mod tests {
         let _ = household.take_events(); // drain creation event
 
         let new_user = UserId::default();
-        let member_id = household.add_member(new_user, "Maria".to_string(), Weight::from_basis_points(5000).unwrap(), false, UserId::default()).unwrap();
+        let member_id = household
+            .add_member(
+                new_user,
+                "Maria".to_string(),
+                Weight::from_basis_points(5000).unwrap(),
+                false,
+                UserId::default(),
+            )
+            .unwrap();
 
         assert!(household.members().contains_key(&member_id));
         let events = household.take_events();
@@ -291,10 +324,24 @@ mod tests {
         let _ = household.take_events();
 
         let new_user = UserId::default();
-        let member_id = household.add_member(new_user, "Maria".to_string(), Weight::from_basis_points(5000).unwrap(), false, UserId::default()).unwrap();
+        let member_id = household
+            .add_member(
+                new_user,
+                "Maria".to_string(),
+                Weight::from_basis_points(5000).unwrap(),
+                false,
+                UserId::default(),
+            )
+            .unwrap();
         let _ = household.take_events();
 
-        household.update_member_weight(member_id, Weight::from_basis_points(3000).unwrap(), UserId::default()).unwrap();
+        household
+            .update_member_weight(
+                member_id,
+                Weight::from_basis_points(3000).unwrap(),
+                UserId::default(),
+            )
+            .unwrap();
         let events = household.take_events();
         assert_eq!(events.len(), 1);
         assert!(matches!(events[0], DomainEvent::MemberWeightUpdated { .. }));

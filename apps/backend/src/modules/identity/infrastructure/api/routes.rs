@@ -1,23 +1,27 @@
 use crate::modules::identity::application::dtos::input::{
-    ChangePasswordInput, DemoteInput, LoginInput, RegisterInput, RemoveInput, RevokeInput,
-    RefreshInput,
+    ChangePasswordInput, DemoteInput, LoginInput, RefreshInput, RegisterInput, RemoveInput,
+    RevokeInput,
 };
 use crate::modules::identity::application::dtos::output::{AuthTokens, UserView};
 use crate::modules::identity::application::errors::ApplicationError;
+use crate::modules::identity::application::handlers::auth_handler::{
+    AccessTokenClaims, PasetoKeys, verify_access_token,
+};
 use crate::modules::identity::application::handlers::{AuthHandler, UserHandler};
-use crate::modules::identity::application::ports::{EventPublisher, PasswordHasher, SessionRepository, UserRepository};
 use crate::modules::identity::application::ports::event_publisher::TransactionalEventPublisher;
-use crate::modules::identity::application::handlers::auth_handler::{AccessTokenClaims, PasetoKeys, verify_access_token};
+use crate::modules::identity::application::ports::{
+    EventPublisher, PasswordHasher, SessionRepository, UserRepository,
+};
 use crate::modules::identity::infrastructure::persistence::UnitOfWorkFactory;
-use garde::Validate;
 use axum::{
+    Router,
     extract::{Extension, Path, State},
     http::{HeaderMap, StatusCode},
     middleware,
     response::{IntoResponse, Json},
     routing::{get, post},
-    Router,
 };
+use garde::Validate;
 use std::sync::Arc;
 
 #[cfg(feature = "api-docs")]
@@ -69,7 +73,10 @@ where
         .route("/password", post(change_password::<R, P, H>))
         .route("/{user_id}/demote", post(demote_user::<R, P, H>))
         .route("/{user_id}", post(remove_user::<R, P, H>))
-        .layer(axum::middleware::from_fn_with_state(paseto_keys, auth_middleware))
+        .layer(axum::middleware::from_fn_with_state(
+            paseto_keys,
+            auth_middleware,
+        ))
         .layer(Extension(handler))
         .layer(Extension(uow_factory))
 }
@@ -96,7 +103,9 @@ where
     P: TransactionalEventPublisher,
     H: PasswordHasher,
 {
-    payload.validate(&()).map_err(|e| AppError::BadRequest(e.to_string()))?;
+    payload
+        .validate(&())
+        .map_err(|e| AppError::BadRequest(e.to_string()))?;
     let mut uow = uow_factory.begin().await?;
     let user = handler.register_with_uow(payload, &mut uow).await?;
     uow.commit().await?;
@@ -126,7 +135,9 @@ where
     P: TransactionalEventPublisher,
     H: PasswordHasher,
 {
-    payload.validate(&()).map_err(|e| AppError::BadRequest(e.to_string()))?;
+    payload
+        .validate(&())
+        .map_err(|e| AppError::BadRequest(e.to_string()))?;
     let mut uow = uow_factory.begin().await?;
     let tokens = handler.login_with_uow(payload, &mut uow).await?;
     uow.commit().await?;
@@ -157,7 +168,9 @@ where
     P: TransactionalEventPublisher,
     H: PasswordHasher,
 {
-    payload.validate(&()).map_err(|e| AppError::BadRequest(e.to_string()))?;
+    payload
+        .validate(&())
+        .map_err(|e| AppError::BadRequest(e.to_string()))?;
     let mut uow = uow_factory.begin().await?;
     let tokens = handler.refresh_token_with_uow(payload, &mut uow).await?;
     uow.commit().await?;
@@ -187,7 +200,9 @@ where
     P: TransactionalEventPublisher,
     H: PasswordHasher,
 {
-    payload.validate(&()).map_err(|e| AppError::BadRequest(e.to_string()))?;
+    payload
+        .validate(&())
+        .map_err(|e| AppError::BadRequest(e.to_string()))?;
     let mut uow = uow_factory.begin().await?;
     handler.logout_with_uow(payload, &mut uow).await?;
     uow.commit().await?;
@@ -243,9 +258,13 @@ where
     P: TransactionalEventPublisher,
     H: PasswordHasher,
 {
-    payload.validate(&()).map_err(|e| AppError::BadRequest(e.to_string()))?;
+    payload
+        .validate(&())
+        .map_err(|e| AppError::BadRequest(e.to_string()))?;
     let mut uow = uow_factory.begin().await?;
-    handler.change_password_with_uow(claims.user_id, payload, &mut uow).await?;
+    handler
+        .change_password_with_uow(claims.user_id, payload, &mut uow)
+        .await?;
     uow.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -275,11 +294,17 @@ where
     P: TransactionalEventPublisher,
     H: PasswordHasher,
 {
-    let input = DemoteInput { user_id: target_user_id };
-    input.validate(&()).map_err(|e| AppError::BadRequest(e.to_string()))?;
+    let input = DemoteInput {
+        user_id: target_user_id,
+    };
+    input
+        .validate(&())
+        .map_err(|e| AppError::BadRequest(e.to_string()))?;
     let active_admins = handler.count_active_admins().await?;
     let mut uow = uow_factory.begin().await?;
-    handler.demote_user_with_uow(input, active_admins, &mut uow).await?;
+    handler
+        .demote_user_with_uow(input, active_admins, &mut uow)
+        .await?;
     uow.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -309,11 +334,17 @@ where
     P: TransactionalEventPublisher,
     H: PasswordHasher,
 {
-    let input = RemoveInput { user_id: target_user_id };
-    input.validate(&()).map_err(|e| AppError::BadRequest(e.to_string()))?;
+    let input = RemoveInput {
+        user_id: target_user_id,
+    };
+    input
+        .validate(&())
+        .map_err(|e| AppError::BadRequest(e.to_string()))?;
     let active_admins = handler.count_active_admins().await?;
     let mut uow = uow_factory.begin().await?;
-    handler.remove_user_with_uow(input, active_admins, &mut uow).await?;
+    handler
+        .remove_user_with_uow(input, active_admins, &mut uow)
+        .await?;
     uow.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -333,8 +364,7 @@ pub async fn auth_middleware(
         .strip_prefix("Bearer ")
         .ok_or(AppError::Unauthorized)?;
 
-    let claims = verify_access_token(token, &paseto_keys)
-        .map_err(|_| AppError::Unauthorized)?;
+    let claims = verify_access_token(token, &paseto_keys).map_err(|_| AppError::Unauthorized)?;
 
     request.extensions_mut().insert(claims);
     Ok(next.run(request).await)
@@ -368,17 +398,35 @@ impl IntoResponse for AppError {
             AppError::Database(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
             AppError::Internal(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
             AppError::Application(e) => match e {
-                ApplicationError::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid credentials".into()),
+                ApplicationError::InvalidCredentials => {
+                    (StatusCode::UNAUTHORIZED, "invalid credentials".into())
+                }
                 ApplicationError::UserNotFound => (StatusCode::NOT_FOUND, "user not found".into()),
-                ApplicationError::UserAlreadyExists => (StatusCode::CONFLICT, "user already exists".into()),
-                ApplicationError::InvalidToken => (StatusCode::UNAUTHORIZED, "invalid token".into()),
-                ApplicationError::SessionNotFound => (StatusCode::NOT_FOUND, "session not found".into()),
-                ApplicationError::SessionExpired => (StatusCode::UNAUTHORIZED, "session expired".into()),
-                ApplicationError::LastAdmin => (StatusCode::FORBIDDEN, "cannot remove last admin".into()),
+                ApplicationError::UserAlreadyExists => {
+                    (StatusCode::CONFLICT, "user already exists".into())
+                }
+                ApplicationError::InvalidToken => {
+                    (StatusCode::UNAUTHORIZED, "invalid token".into())
+                }
+                ApplicationError::SessionNotFound => {
+                    (StatusCode::NOT_FOUND, "session not found".into())
+                }
+                ApplicationError::SessionExpired => {
+                    (StatusCode::UNAUTHORIZED, "session expired".into())
+                }
+                ApplicationError::LastAdmin => {
+                    (StatusCode::FORBIDDEN, "cannot remove last admin".into())
+                }
                 ApplicationError::Validation(msg) => (StatusCode::BAD_REQUEST, msg),
-                ApplicationError::Repository(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-                ApplicationError::PasswordHash(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-                ApplicationError::EventPublish(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+                ApplicationError::Repository(e) => {
+                    (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+                }
+                ApplicationError::PasswordHash(e) => {
+                    (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+                }
+                ApplicationError::EventPublish(e) => {
+                    (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+                }
                 ApplicationError::Domain(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
                 ApplicationError::Internal(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
             },

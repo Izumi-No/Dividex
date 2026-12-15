@@ -1,4 +1,6 @@
-use crate::modules::billing::domain::services::{EnhancedOcrService, EnhancedOcrResult, NemotronVisionClient, OcrCache, OcrService, OcrError};
+use crate::modules::billing::domain::services::{
+    EnhancedOcrResult, EnhancedOcrService, NemotronVisionClient, OcrCache, OcrError, OcrService,
+};
 use crate::modules::billing::domain::value_objects::OcrResult;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -70,7 +72,10 @@ where
     V: NemotronVisionClient,
     C: OcrCache,
 {
-    pub async fn process_with_enhancement(&self, image_bytes: &[u8]) -> Result<EnhancedOcrResult, OcrError> {
+    pub async fn process_with_enhancement(
+        &self,
+        image_bytes: &[u8],
+    ) -> Result<EnhancedOcrResult, OcrError> {
         self.inner.process_with_enhancement(image_bytes).await
     }
 }

@@ -1,11 +1,11 @@
-use crate::modules::billing::domain::aggregates::{RecurrenceRule, BillTypeItem};
-use crate::modules::billing::domain::value_objects::BillCategory;
-use crate::modules::household::domain::value_objects::{Money, HouseholdId};
-use crate::modules::household::domain::value_objects::MemberId;
 use crate::modules::billing::application::errors::ApplicationError;
+use crate::modules::billing::domain::aggregates::{BillTypeItem, RecurrenceRule};
+use crate::modules::billing::domain::value_objects::BillCategory;
+use crate::modules::household::domain::value_objects::MemberId;
+use crate::modules::household::domain::value_objects::{HouseholdId, Money};
+use garde::Validate;
 use rust_decimal::Decimal;
 use serde::Deserialize;
-use garde::Validate;
 
 #[derive(Debug, Clone)]
 pub struct CreateBillTypeCommand {
@@ -18,17 +18,21 @@ pub struct CreateBillTypeCommand {
 }
 
 impl CreateBillTypeCommand {
-    pub fn try_from_input(
-        input: CreateBillTypeInput,
-    ) -> Result<Self, ApplicationError> {
+    pub fn try_from_input(input: CreateBillTypeInput) -> Result<Self, ApplicationError> {
         input.validate(&())?;
 
-        let category = input.category.parse()
+        let category = input
+            .category
+            .parse()
             .map_err(|_| ApplicationError::Validation("Invalid bill category".to_string()))?;
 
         let recurrence = input.recurrence.map(|r| {
-            let frequency = r.frequency.parse()
-                .map_err(|_| ApplicationError::Validation("Invalid recurrence frequency".to_string()))
+            let frequency = r
+                .frequency
+                .parse()
+                .map_err(|_| {
+                    ApplicationError::Validation("Invalid recurrence frequency".to_string())
+                })
                 .unwrap();
             RecurrenceRule {
                 frequency,
@@ -37,20 +41,25 @@ impl CreateBillTypeCommand {
             }
         });
 
-        let default_items: Result<Vec<BillTypeItem>, ApplicationError> = input.default_items.into_iter().map(|item| {
-            let split_method = item.split_method.parse()
-                .map_err(|_| ApplicationError::Validation("Invalid split method".to_string()))?;
-            let category = item.category.map(|c| c.parse())
-                .transpose()
-                .map_err(|_| ApplicationError::Validation("Invalid item category".to_string()))?;
-            Ok(BillTypeItem {
-                description: item.description,
-                quantity: item.quantity,
-                unit_price: item.unit_price,
-                category,
-                split_method,
+        let default_items: Result<Vec<BillTypeItem>, ApplicationError> = input
+            .default_items
+            .into_iter()
+            .map(|item| {
+                let split_method = item.split_method.parse().map_err(|_| {
+                    ApplicationError::Validation("Invalid split method".to_string())
+                })?;
+                let category = item.category.map(|c| c.parse()).transpose().map_err(|_| {
+                    ApplicationError::Validation("Invalid item category".to_string())
+                })?;
+                Ok(BillTypeItem {
+                    description: item.description,
+                    quantity: item.quantity,
+                    unit_price: item.unit_price,
+                    category,
+                    split_method,
+                })
             })
-        }).collect();
+            .collect();
 
         Ok(Self {
             household_id: input.household_id,

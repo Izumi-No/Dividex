@@ -50,7 +50,10 @@ impl OpenBaoClient {
     }
 
     fn secret_url(&self) -> String {
-        format!("{}/v1/{}/data/{}", self.base_url, self.mount_path, self.secret_path)
+        format!(
+            "{}/v1/{}/data/{}",
+            self.base_url, self.mount_path, self.secret_path
+        )
     }
 }
 
@@ -58,7 +61,7 @@ impl OpenBaoClient {
 impl VaultClient for OpenBaoClient {
     async fn get_paseto_keys(&self) -> Result<PasetoKeys, VaultError> {
         let url = self.secret_url();
-        
+
         let response = self
             .client
             .get(&url)
@@ -88,8 +91,8 @@ impl VaultClient for OpenBaoClient {
             .and_then(|d| d.get("data"))
             .ok_or_else(|| VaultError::Vault("invalid response format".to_string()))?;
 
-        let stored: StoredPasetoKeys = serde_json::from_value(data.clone())
-            .map_err(VaultError::Serialization)?;
+        let stored: StoredPasetoKeys =
+            serde_json::from_value(data.clone()).map_err(VaultError::Serialization)?;
 
         let key_bytes = general_purpose::STANDARD
             .decode(&stored.key)
@@ -148,7 +151,10 @@ impl VaultClient for OpenBaoClient {
         }
         if !status.is_success() {
             let text = response.text().await.unwrap_or_default();
-            return Err(VaultError::Vault(format!("vault error: {} - {}", status, text)));
+            return Err(VaultError::Vault(format!(
+                "vault error: {} - {}",
+                status, text
+            )));
         }
 
         Ok(PasetoKeys::new(symmetric_key))

@@ -1,15 +1,24 @@
-pub mod value_objects;
-pub mod entities;
 pub mod aggregates;
-pub mod events;
+pub mod entities;
 pub mod errors;
+pub mod events;
 pub mod repositories;
 pub mod services;
+pub mod value_objects;
 
-pub use value_objects::{BillCategory, SplitMethod, BillStatus, ItemCategory, BlameInfo, InsertionSource, OcrMetadata, OcrResult, OcrItem};
+pub use aggregates::{Bill, BillType, BillTypeItem, RecurrenceFrequency, RecurrenceRule};
 pub use entities::{BillItem, BillItemSplit, BillSplit};
-pub use aggregates::{Bill, BillType, RecurrenceRule, RecurrenceFrequency, BillTypeItem};
+pub use errors::BillingError;
 pub use events::DomainEvent;
-pub use errors::{BillingError};
-pub use repositories::{BillRepository, BillTypeRepository, BillRepositoryError, BillFilter, BillWithRelations, UserBalanceDto, CategorySpendingDto};
-pub use services::{SplitCalculator, OcrService, OcrError, EnhancedOcrService, EnhancedOcrResult, NemotronVisionClient, OcrCache};
+pub use repositories::{
+    BillFilter, BillRepository, BillRepositoryError, BillTypeRepository, BillWithRelations,
+    CategorySpendingDto, UserBalanceDto,
+};
+pub use services::{
+    EnhancedOcrResult, EnhancedOcrService, NemotronVisionClient, OcrCache, OcrError, OcrService,
+    SplitCalculator,
+};
+pub use value_objects::{
+    BillCategory, BillStatus, BlameInfo, InsertionSource, ItemCategory, OcrItem, OcrMetadata,
+    OcrResult, SplitMethod,
+};

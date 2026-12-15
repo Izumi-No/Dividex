@@ -54,6 +54,9 @@ mod tests {
         assert!(hash.validate().is_ok());
 
         let empty = RefreshTokenHash::from("".to_owned());
-        assert!(matches!(empty.validate(), Err(RefreshSessionError::InvalidTokenHash)));
+        assert!(matches!(
+            empty.validate(),
+            Err(RefreshSessionError::InvalidTokenHash)
+        ));
     }
 }

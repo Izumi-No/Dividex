@@ -1,8 +1,8 @@
 //! Unit tests for infrastructure components
 
-use backend::modules::identity::infrastructure::security::Argon2PasswordHasher;
 use backend::modules::identity::application::ports::PasswordHasher;
 use backend::modules::identity::domain::PlainPassword;
+use backend::modules::identity::infrastructure::security::Argon2PasswordHasher;
 
 #[tokio::test]
 async fn argon2_hasher_hashes_and_verifies() {
@@ -10,7 +10,7 @@ async fn argon2_hasher_hashes_and_verifies() {
     let password = PlainPassword::try_from("password123").unwrap();
 
     let hash = hasher.hash(&password).await.unwrap();
-    
+
     // Verify correct password
     let valid = hasher.verify(&password, &hash).await.unwrap();
     assert!(valid);

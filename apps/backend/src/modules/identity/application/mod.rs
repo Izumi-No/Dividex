@@ -10,4 +10,6 @@ pub use commands::{
 pub use dtos::{AuthTokens, UserView};
 pub use errors::ApplicationError;
 pub use handlers::{AccessTokenClaims, AuthHandler, UserHandler};
-pub use ports::{EventPublisher, PasswordHasher, SessionRepository, UserRepository, VaultClient, VaultError};
+pub use ports::{
+    EventPublisher, PasswordHasher, SessionRepository, UserRepository, VaultClient, VaultError,
+};

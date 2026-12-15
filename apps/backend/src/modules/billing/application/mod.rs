@@ -1,17 +1,17 @@
 pub mod commands;
 pub mod dtos;
-pub mod ports;
-pub mod handlers;
 pub mod errors;
+pub mod handlers;
+pub mod ports;
 
 // Explicit exports to avoid ambiguity
 pub use commands::{
-    CreateBillCommand, CreateBillInput, CreateBillItemCommand, CreateBillItemInput, CreateBillSplitInput, CreateBillSplitCommand,
-    CreateBillFromOCRCommand, CreateBillFromOCRInput, OcrInputSource,
-    ConfirmBillCommand, SettleBillCommand, UpdateBillSplitsCommand, UpdateBillSplitInput,
-    CreateBillTypeCommand, CreateBillTypeInput, UpdateBillTypeCommand,
+    ConfirmBillCommand, CreateBillCommand, CreateBillFromOCRCommand, CreateBillFromOCRInput,
+    CreateBillInput, CreateBillItemCommand, CreateBillItemInput, CreateBillSplitCommand,
+    CreateBillSplitInput, CreateBillTypeCommand, CreateBillTypeInput, OcrInputSource,
+    SettleBillCommand, UpdateBillSplitInput, UpdateBillSplitsCommand, UpdateBillTypeCommand,
 };
 pub use dtos::*;
-pub use ports::*;
-pub use handlers::*;
 pub use errors::*;
+pub use handlers::*;
+pub use ports::*;

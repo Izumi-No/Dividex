@@ -1,5 +1,5 @@
-use crate::modules::household::domain::value_objects::HouseholdId;
 use crate::modules::household::application::errors::ApplicationError;
+use crate::modules::household::domain::value_objects::HouseholdId;
 
 #[derive(Debug, Clone)]
 pub struct UpdateHouseholdNameCommand {
@@ -13,7 +13,9 @@ impl UpdateHouseholdNameCommand {
         name: String,
     ) -> Result<Self, ApplicationError> {
         if name.trim().is_empty() {
-            return Err(ApplicationError::Validation("Household name cannot be empty".to_string()));
+            return Err(ApplicationError::Validation(
+                "Household name cannot be empty".to_string(),
+            ));
         }
 
         Ok(Self {

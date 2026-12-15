@@ -1,6 +1,6 @@
 use crate::modules::household::domain::aggregates::Household;
-use crate::modules::household::domain::value_objects::{Money, Weight};
 use crate::modules::household::domain::errors::HouseholdError;
+use crate::modules::household::domain::value_objects::{Money, Weight};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -23,7 +23,9 @@ impl SplitCalculator {
 
         if total_weight != 10_000 {
             return Err(HouseholdError::Money(
-                crate::modules::household::domain::errors::MoneyError::InvalidWeightSum { total: total_weight }
+                crate::modules::household::domain::errors::MoneyError::InvalidWeightSum {
+                    total: total_weight,
+                },
             ));
         }
 
@@ -90,7 +92,10 @@ impl SplitCalculator {
         let mut total_weighted = 0.0;
 
         for split in base_splits {
-            let factor = usage_factors.get(&split.user_id.into()).copied().unwrap_or(1.0);
+            let factor = usage_factors
+                .get(&split.user_id.into())
+                .copied()
+                .unwrap_or(1.0);
             let weighted = split.amount.cents() as f64 * factor;
             weighted_amounts.push(weighted);
             total_weighted += weighted;
@@ -99,7 +104,10 @@ impl SplitCalculator {
         // Redistribute proportionally
         let mut adjusted = Vec::with_capacity(base_splits.len());
         for (i, split) in base_splits.iter().enumerate() {
-            let _factor = usage_factors.get(&split.user_id.into()).copied().unwrap_or(1.0);
+            let _factor = usage_factors
+                .get(&split.user_id.into())
+                .copied()
+                .unwrap_or(1.0);
             let proportion = if total_weighted > 0.0 {
                 weighted_amounts[i] / total_weighted
             } else {
@@ -141,15 +149,21 @@ mod tests {
 
         // Add second member with 30% weight, then rebalance the owner to 70%
         // so the household weights still sum to 100% (10_000 bps).
-        let _ = household.add_member(
-            UserId::default(),
-            "Member2".to_string(),
-            Weight::from_basis_points(3000).unwrap(),
-            false,
-            UserId::default(),
-        ).unwrap();
+        let _ = household
+            .add_member(
+                UserId::default(),
+                "Member2".to_string(),
+                Weight::from_basis_points(3000).unwrap(),
+                false,
+                UserId::default(),
+            )
+            .unwrap();
         household
-            .update_member_weight(owner_id, Weight::from_basis_points(7000).unwrap(), UserId::default())
+            .update_member_weight(
+                owner_id,
+                Weight::from_basis_points(7000).unwrap(),
+                UserId::default(),
+            )
             .unwrap();
         let _ = household.take_events();
 
@@ -166,13 +180,15 @@ mod tests {
     #[test]
     fn split_calculator_equal() {
         let mut household = Household::create("Test".to_string(), UserId::default()).unwrap();
-        let _ = household.add_member(
-            UserId::default(),
-            "Member2".to_string(),
-            Weight::from_basis_points(5000).unwrap(),
-            false,
-            UserId::default(),
-        ).unwrap();
+        let _ = household
+            .add_member(
+                UserId::default(),
+                "Member2".to_string(),
+                Weight::from_basis_points(5000).unwrap(),
+                false,
+                UserId::default(),
+            )
+            .unwrap();
 
         let total = Money::from_cents(10000);
         let splits = SplitCalculator::calculate_equal_splits(total, &household).unwrap();
