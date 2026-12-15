@@ -1,0 +1,44 @@
+# Cargo Deny Configuration
+# https://github.com/EmbarkStudios/cargo-deny
+
+[licenses]
+# Allow list of licenses - matches dependency-review-config.yml plus 0BSD
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-DFS-2016",
+    "Zlib",
+    "0BSD",
+    "Unlicense",
+    "MPL-2.0",
+    "LGPL-2.1-only",
+    "LGPL-2.1-or-later",
+    "LGPL-3.0-only",
+    "LGPL-3.0-or-later",
+]
+
+# Allow multiple versions of the same crate (for workspace members)
+multiple-versions = "allow"
+
+[advisories]
+# Vulnerability database settings
+db = "https://github.com/RustSec/advisory-db.git"
+
+# Allow advisories for dev-dependencies
+allow-dev = false
+
+[sources]
+# Allow crates from these registries
+allow-unknown-registries = false
+
+# Allow git sources
+allow-git = ["github.com"]
+
+# Allow local path sources
+allow-path = true
+
+# Allowed registries
+allow-registries = ["crates.io"]
