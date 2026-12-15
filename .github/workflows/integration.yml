@@ -11,6 +11,9 @@ jobs:
     name: Integration Tests (PostgreSQL + Valkey)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/backend
 
     services:
       postgres:
@@ -64,7 +67,8 @@ jobs:
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: integration-${{ hashFiles('**/Cargo.lock') }}
+          key: integration-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
 
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --no-default-features --features native-tls,postgres
@@ -73,7 +77,7 @@ jobs:
         run: |
           sleep 10
           # Initialize OpenBao secrets
-          ./scripts/init-secrets.sh
+          ../../scripts/init-secrets.sh
 
       - name: Run migrations
         run: sqlx migrate run --database-url ${{ env.DATABASE_URL }}

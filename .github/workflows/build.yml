@@ -19,6 +19,9 @@ jobs:
     name: Build Release
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/backend
     permissions:
       contents: write
       packages: write
@@ -33,20 +36,21 @@ jobs:
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: build-${{ hashFiles('**/Cargo.lock') }}
+          key: build-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
 
       - name: Build release
         run: cargo build --release --workspace --features full
 
       - name: Create release archive
         run: |
-          mkdir -p release
-          cp target/release/backend release/
-          cp -r config release/
-          cp -r migrations release/
-          cp docker-compose.yml release/
-          tar -czf dividex-${{ github.ref_name }}.tar.gz -C release .
-          ls -la dividex-${{ github.ref_name }}.tar.gz
+          mkdir -p ../../release
+          cp target/release/backend ../../release/
+          cp -r ../../config ../../release/
+          cp -r ../../migrations ../../release/
+          cp ../../docker-compose.yml ../../release/
+          tar -czf ../../dividex-${{ github.ref_name }}.tar.gz -C ../../release .
+          ls -la ../../dividex-${{ github.ref_name }}.tar.gz
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
@@ -61,7 +65,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dividex-binary
-          path: target/release/backend
+          path: apps/backend/target/release/backend
           retention-days: 30
 
   docker:

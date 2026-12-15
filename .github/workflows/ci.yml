@@ -14,6 +14,9 @@ jobs:
   fmt:
     name: Format Check
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -25,6 +28,9 @@ jobs:
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -33,33 +39,42 @@ jobs:
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: clippy-${{ hashFiles('**/Cargo.lock') }}
+          key: clippy-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: unit-tests-${{ hashFiles('**/Cargo.lock') }}
+          key: unit-tests-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
       - name: Run unit tests
         run: cargo test --lib --workspace --features full -- --test-threads=4
 
   check:
     name: Cargo Check
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: check-${{ hashFiles('**/Cargo.lock') }}
+          key: check-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
       - name: Check workspace
         run: cargo check --workspace --features full
 

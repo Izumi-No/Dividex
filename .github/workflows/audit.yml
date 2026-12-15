@@ -12,6 +12,9 @@ jobs:
   cargo-audit:
     name: Cargo Audit
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -20,7 +23,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/cargo-audit
-          key: cargo-audit-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          key: cargo-audit-${{ runner.os }}-${{ hashFiles('apps/backend/Cargo.lock') }}
 
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
@@ -31,6 +34,9 @@ jobs:
   cargo-deny:
     name: Cargo Deny
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -39,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/cargo-deny
-          key: cargo-deny-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          key: cargo-deny-${{ runner.os }}-${{ hashFiles('apps/backend/Cargo.lock') }}
 
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked

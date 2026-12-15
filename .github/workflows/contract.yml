@@ -11,6 +11,9 @@ jobs:
     name: Contract/OpenAPI Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/backend
 
     services:
       postgres:
@@ -47,7 +50,8 @@ jobs:
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: contract-${{ hashFiles('**/Cargo.lock') }}
+          key: contract-${{ hashFiles('apps/backend/Cargo.lock') }}
+          working-directory: apps/backend
 
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --no-default-features --features native-tls,postgres
@@ -67,7 +71,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: openapi-spec
-          path: openapi.json
+          path: apps/backend/openapi.json
           retention-days: 7
 
 concurrency:
