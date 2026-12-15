@@ -12,6 +12,9 @@ jobs:
   cargo-audit:
     name: Cargo Audit
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -27,11 +30,13 @@ jobs:
 
       - name: Run cargo-audit
         run: cargo audit
-        working-directory: apps/backend
 
   cargo-deny:
     name: Cargo Deny
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -46,8 +51,7 @@ jobs:
         run: cargo install cargo-deny --locked
 
       - name: Run cargo-deny check
-        run: cargo deny check -c deny.toml
-        working-directory: apps/backend
+        run: cargo deny check --config deny.toml
 
   dependency-review:
     name: Dependency Review

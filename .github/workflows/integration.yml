@@ -45,10 +45,10 @@ jobs:
           BAO_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
         ports: ["8200:8200"]
         options: >-
-          --health-cmd "curl -f http://localhost:8200/v1/sys/health || exit 1"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
+          --health-cmd "curl -f http://localhost:8200/v1/sys/health?standbyok=true&perfstandbyok=true || exit 1"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 30
 
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
