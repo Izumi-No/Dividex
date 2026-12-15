@@ -10,7 +10,7 @@ jobs:
   contract-tests:
     name: Contract/OpenAPI Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/backend
@@ -57,6 +57,7 @@ jobs:
       VAULT_TOKEN: root
       VAULT_MOUNT_PATH: secret
       VAULT_SECRET_PATH: identity/paseto-keys
+      RUST_LOG: info
       CARGO_TERM_COLOR: always
 
     steps:
@@ -72,28 +73,23 @@ jobs:
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --no-default-features --features native-tls,postgres
 
-      - name: Wait for OpenBao and initialize secrets
+      - name: Wait for services and initialize secrets
         run: |
           sleep 10
+          # Initialize OpenBao secrets with timeout
+          for i in {1..30}; do
+            if curl -sf -H "X-Vault-Token: root" "http://localhost:8200/v1/sys/health" | grep -q '"initialized":true'; then
+              break
+            fi
+            sleep 2
+          done
           ../../scripts/init-secrets.sh
 
       - name: Run migrations
         run: sqlx migrate run --database-url ${{ env.DATABASE_URL }}
 
       - name: Run contract tests
-        run: cargo test --test mod --workspace --features api-docs -- --test-threads=1
-
-      - name: Generate OpenAPI spec
-        run: |
-          cargo run --bin backend --features api-docs -- --export-openapi > openapi.json
-          ls -la openapi.json
-
-      - name: Upload OpenAPI spec
-        uses: actions/upload-artifact@v4
-        with:
-          name: openapi-spec
-          path: apps/backend/openapi.json
-          retention-days: 7
+        run: cargo test --test mod --workspace --features api-docs
 
 concurrency:
   group: contract-${{ github.ref }}
