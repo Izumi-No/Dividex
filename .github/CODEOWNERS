@@ -1,0 +1,33 @@
+# Dividex Code Owners
+# These users will be automatically requested for review when files matching patterns are modified
+
+# Global owners (review everything)
+* @Izumi-No
+
+# Identity module
+/apps/backend/src/modules/identity/ @Izumi-No
+
+# Household module
+/apps/backend/src/modules/household/ @Izumi-No
+
+# Billing module
+/apps/backend/src/modules/billing/ @Izumi-No
+
+# IoT module
+/apps/backend/src/modules/iot/ @Izumi-No
+
+# Configuration
+/apps/backend/src/config/ @Izumi-No
+/config/ @Izumi-No
+
+# Observability
+/apps/backend/src/observability/ @Izumi-No
+
+# CI/CD
+/.github/workflows/ @Izumi-No
+
+# Database migrations
+/apps/backend/migrations/ @Izumi-No
+
+# Documentation
+/docs/ @Izumi-No
